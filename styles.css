@@ -206,3 +206,6 @@ table.imp{width:100%;border-collapse:collapse;font-size:13px}
 .imp select{min-height:34px;padding:4px 8px;font-size:13px}
 
 .mini.del{color:var(--red2);border-color:var(--red2)}
+.net{width:9px;height:9px;border-radius:50%;background:#2fbf5b;box-shadow:0 0 0 2px rgba(255,255,255,.7);display:inline-block;transition:background .2s}
+.net.busy{background:var(--yel);animation:pulse 1s infinite}.net.off{background:#222}
+@keyframes pulse{50%{opacity:.4}}

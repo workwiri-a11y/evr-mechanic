@@ -12,7 +12,7 @@ const VIEWS=['tasks','plan','days','buy','spon','team','admin'];
 const SP_ST=[['lead','รายชื่อ ยังไม่ติดต่อ'],['contacted','ติดต่อแล้ว'],['proposal','ส่งข้อเสนอแล้ว'],['confirmed','ตอบรับแล้ว'],['received','ได้รับแล้ว'],['declined','ปฏิเสธ']];
 const SP_KIND=['เงินสด','สิ่งของ','ส่วนลด','บริการ','สถานที่'];
 const API=window.EVR_API_URL||'';
-const POLL=15000;
+const POLL=8000,SNAP='evr-snap:'+API;
 
 let token='',ver='',me='',perms=[],allPerms=[];
 let members={},tasks={},avail={},reqs=[],buys=[],teams={},roles={},spons=null,sfilter='open',sq='',editS=null;
@@ -47,37 +47,59 @@ const baht=n=>Number(n||0).toLocaleString('th-TH')+' ฿';
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.k);toast.k=setTimeout(()=>t.classList.remove('on'),3000)}
 
 /* ---------- API ---------- */
-async function call(action,payload={}){
+async function call(action,payload={},ms=30000){
   if(!API)throw new Error('ยังไม่ได้ใส่ลิงก์หลังบ้านใน config.js');
-  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token,...payload})});
-  const txt=await r.text();let j;
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);let txt;
+  try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token,...payload}),signal:ac.signal});txt=await r.text()}
+  catch(e){throw new Error(e.name==='AbortError'?'เน็ตช้า ลองใหม่อีกครั้ง':'เชื่อมต่อไม่ได้ เช็กอินเทอร์เน็ต')}
+  finally{clearTimeout(tm)}
+  let j;
   try{j=JSON.parse(txt)}catch(_){throw new Error('หลังบ้านยังไม่พร้อม: เช็กว่า Deploy เป็น Web app, Who has access = Anyone และกด New version แล้ว')}
   if(j.error==='auth'){logoutLocal();throw new Error('กรุณาล็อกอินใหม่')}
   if(j.error)throw new Error(j.error==='wrong'?'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูก':j.error);
   return j;
 }
+/* เขียน: หน้าจอเปลี่ยนทันที บันทึกเบื้องหลัง ข้อมูลล่าสุดกลับมาในคำตอบเดียว */
+let pending=0,wseq=0,sv='',fails=0,pollT=null;
+function net(){const n=$('net');if(!n)return;n.className='net '+(!navigator.onLine||fails>1?'off':pending?'busy':'');n.title=!navigator.onLine||fails>1?'ออฟไลน์ กำลังลองใหม่':pending?'กำลังบันทึก…':'อัปเดตล่าสุดแล้ว'}
 async function act(action,payload,ok){
-  try{const j=await call(action,payload);if(ok)toast(typeof ok==='function'?ok(j):ok);await sync(true);return j}
-  catch(e){toast(e.message||'บันทึกไม่สำเร็จ');return null}
+  pending++;wseq++;net();
+  try{const j=await call(action,{...payload,sv:spons?sv:''},45000);fails=0;if(ok)toast(typeof ok==='function'?ok(j):ok);
+    pending--;wseq++;if(j.s&&!pending)apply(j.s);else if(!pending)sync(true);return j}
+  catch(e){pending--;wseq++;toast(e.message||'บันทึกไม่สำเร็จ');if(token)sync(true);return null}
+  finally{net()}
 }
-let syncing=false,lastOk=0;
+function apply(j){
+  if(j.same)return;ver=j.v;me=j.me;perms=j.perms||[];allPerms=j.allPerms||[];
+  members={};j.members.forEach(m=>members[m.id]=m);
+  teams={};(j.teams||[]).forEach(t=>teams[t.id]=t);roles={};(j.roles||[]).forEach(r=>roles[r.id]=r);buys=j.purchases||[];
+  if(j.spSame&&spons){}else{spons=j.sponsors||null;sv=spons?j.sv||'':''}
+  if(curTeam==null||(curTeam&&!teams[curTeam]))curTeam=myTeam();
+  tasks={};j.tasks.forEach(t=>tasks[t.id]=t);
+  avail=j.avail||{};reqs=j.requests||[];
+  if(!$('appView').hidden)render();
+  saveSnap();
+}
+function saveSnap(){clearTimeout(saveSnap.k);saveSnap.k=setTimeout(()=>{try{localStorage.setItem(SNAP,JSON.stringify({v:ver,sv,me,perms,allPerms,members:Object.values(members),teams:Object.values(teams),roles:Object.values(roles),purchases:buys,sponsors:spons,tasks:Object.values(tasks),avail,requests:reqs}))}catch(_){}},800)}
+function loadSnap(){try{const j=JSON.parse(localStorage.getItem(SNAP)||'null');if(j&&j.members){apply(j);sv=j.sv||'';return true}}catch(_){}return false}
+let syncing=false,again=false,lastOk=0;
 async function sync(force){
-  if(!token||syncing)return;syncing=true;
+  if(!token)return;if(syncing){if(force)again=true;return}
+  if(pending&&!force)return;
+  syncing=true;const seq=wseq;
   try{
-    const j=await call('sync',{since:force?'':ver});
-    lastOk=Date.now();$('gate').hidden=true;
-    if(!j.same){ver=j.v;me=j.me;perms=j.perms||[];allPerms=j.allPerms||[];
-      members={};j.members.forEach(m=>members[m.id]=m);
-      teams={};(j.teams||[]).forEach(t=>teams[t.id]=t);roles={};(j.roles||[]).forEach(r=>roles[r.id]=r);buys=j.purchases||[];spons=j.sponsors||null;
-      if(curTeam==null||(curTeam&&!teams[curTeam]))curTeam=myTeam();
-      tasks={};j.tasks.forEach(t=>tasks[t.id]=t);
-      avail=j.avail||{};reqs=j.requests||[];render()}
-  }catch(e){if(token&&Date.now()-lastOk>45000){$('gate').hidden=false;$('gate').textContent='เชื่อมต่อไม่ได้ กำลังลองใหม่… ('+(e.message||'')+')'}}
-  finally{syncing=false}
+    const j=await call('sync',{since:force?'':ver,sv:spons?sv:''},20000);
+    lastOk=Date.now();fails=0;$('gate').hidden=true;
+    if(seq===wseq&&!pending)apply(j);else again=true;
+  }catch(e){fails++;if(token&&Date.now()-lastOk>45000&&!me){$('gate').hidden=false;$('gate').textContent='เชื่อมต่อไม่ได้ กำลังลองใหม่… ('+(e.message||'')+')'}}
+  finally{syncing=false;net();if(again){again=false;setTimeout(()=>sync(true),50)}}
 }
-setInterval(()=>{if(document.visibilityState==='visible')sync()},POLL);
+function schedule(){clearTimeout(pollT);const d=fails?Math.min(60000,POLL*2**Math.min(fails,3)):POLL;
+  pollT=setTimeout(async()=>{if(document.visibilityState==='visible'&&navigator.onLine)await sync();schedule()},d)}
+schedule();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
 addEventListener('focus',()=>sync());
+addEventListener('online',()=>{fails=0;net();sync()});addEventListener('offline',net);
 
 /* ---------- login ---------- */
 function showApp(on){$('loginView').hidden=on;$('appView').hidden=!on}
@@ -85,10 +107,10 @@ $('fLogin').addEventListener('submit',async e=>{e.preventDefault();
   $('lErr').hidden=true;$('lGo').disabled=true;$('lGo').textContent='กำลังเข้าสู่ระบบ…';
   try{const j=await call('login',{username:$('lUser').value.trim(),password:$('lPass').value});
     token=j.token;try{localStorage.setItem('evr-token',token)}catch(_){}
-    $('lPass').value='';showApp(true);await sync(true)}
+    $('lPass').value='';showApp(true);await sync(true);setView(view)}
   catch(err){$('lErr').hidden=false;$('lErr').textContent=err.message}
   finally{$('lGo').disabled=false;$('lGo').textContent='เข้าสู่ระบบ'}});
-function logoutLocal(){token='';ver='';try{localStorage.removeItem('evr-token')}catch(_){}showApp(false)}
+function logoutLocal(){token='';ver='';sv='';me='';spons=null;try{localStorage.removeItem('evr-token');localStorage.removeItem(SNAP)}catch(_){}showApp(false)}
 
 /* ---------- helpers ---------- */
 function confirmBox(head,html,yes='ยืนยัน'){
@@ -432,7 +454,7 @@ let sLimit=80;
 $('scats').addEventListener('click',e=>{const b=e.target.closest('.f');if(!b)return;scat=b.dataset.c;sLimit=80;renderSpon()});
 $('sfilters').addEventListener('click',e=>{const b=e.target.closest('.f');if(!b)return;sfilter=b.dataset.f;sLimit=80;
   document.querySelectorAll('#sfilters .f').forEach(x=>x.setAttribute('aria-pressed',x===b));renderSpon()});
-$('sSearch').addEventListener('input',e=>{sq=e.target.value;renderSpon()});
+$('sSearch').addEventListener('input',e=>{sq=e.target.value;clearTimeout(window.__sq);window.__sq=setTimeout(renderSpon,150)});
 $('sponList').addEventListener('change',async e=>{const s=e.target.closest('select[data-a]');if(!s)return;const id=s.closest('.row').dataset.id,x=spons.find(y=>y.id===id),k=s.dataset.a;
   if((x[k]||'')===s.value)return;x[k]=s.value;renderSpon();await act('setSponsor',{id,[k]:s.value},x.name+': '+(s.value||'ยังไม่รู้ผล'))});
 $('sponList').addEventListener('click',e=>{if(e.target.id==='sMore'){sLimit+=200;renderSpon();return}const b=e.target.closest('button[data-a=edit]');if(b)openSpon(b.closest('.row').dataset.id)});
@@ -601,5 +623,5 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 
 /* ---------- boot ---------- */
 const h0=location.hash.slice(1);view=VIEWS.includes(h0)?h0:'tasks';
-if(token){showApp(true);VIEWS.forEach(k=>$('v-'+k).hidden=k!==view);sync(true)}else showApp(false);
+if(token){showApp(true);VIEWS.forEach(k=>$('v-'+k).hidden=k!==view);if(loadSnap())setView(view);sync()}else showApp(false);
 }
