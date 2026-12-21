@@ -320,6 +320,7 @@ function buyRow(b){
   if(mgr&&b.status==='ordered')acts+='<button class="mini ok" data-a="received">ได้ของแล้ว</button>';
   if((mine&&b.status==='pending')||(mgr&&BUY_OPEN.includes(b.status)))acts+='<button class="mini" data-a="edit">แก้ไข</button>';
   if(mine&&b.status==='pending')acts+='<button class="mini" data-a="cancelled">ยกเลิก</button>';
+  if(can('sys'))acts+='<button class="mini del" data-a="delete" aria-label="ลบ" title="ลบรายการนี้">ลบ</button>';
   const sub=[b.reason,b.note&&('หมายเหตุ: '+b.note)].filter(Boolean).join(' · ');
   return `<div class="row brow ${['received','rejected','cancelled'].includes(b.status)?'done':''}" data-id="${esc(b.id)}">
     <span class="bst ${b.status}">${BUY_ST[b.status]||''}</span>
@@ -349,6 +350,7 @@ $('bfilters').addEventListener('click',e=>{const b=e.target.closest('.f');if(!b)
 $('buyList').addEventListener('click',async e=>{const btn=e.target.closest('button[data-a]');if(!btn)return;
   const id=btn.closest('.row').dataset.id,b=buys.find(x=>x.id===id),a=btn.dataset.a;if(!b)return;
   if(a==='edit')return openBuy(id);
+  if(a==='delete'){if(await confirmBox('ลบคำขอซื้อ',`ลบ <b>${esc(b.item)}</b> ออกจากระบบถาวร?<br><small style="color:var(--mute)">ลบแล้วกู้คืนไม่ได้ ยอดเงินในสรุปจะหายไปด้วย</small>`,'ลบ'))await act('buyDelete',{id},'ลบแล้ว');return}
   const verb={approved:'อนุมัติ',rejected:'ไม่อนุมัติ',ordered:'บันทึกว่าสั่งซื้อแล้ว',received:'บันทึกว่าได้ของแล้ว',cancelled:'ยกเลิกคำขอ'}[a];
   const ok=await confirmBox(verb,`<b>${esc(b.item)}</b> × ${esc(b.qty)} ${esc(b.unit||'')}<br><small style="color:var(--mute)">ขอโดย ${esc(nick(b.by))} · ${esc(teamName(b.team))}</small>
     <label style="margin-top:10px">หมายเหตุ <small>ไม่ใส่ก็ได้</small><input id="cNote" value="${a==='rejected'?'':esc(b.note||'')}"></label>`,verb);
