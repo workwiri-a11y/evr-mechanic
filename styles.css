@@ -153,3 +153,32 @@ textarea{min-height:60px;resize:vertical}
 .sync{font-size:11px;opacity:.8}
 .pill.btnlike{cursor:pointer}
 #install{background:var(--yel);color:#1b1212}
+
+/* club-wide */
+.tsel{flex:0 1 auto;width:auto;min-height:38px;border:0;padding:6px 30px 6px 12px;font-size:15px;font-weight:700;appearance:auto}
+.tsel option{color:#1b1212;background:#fff}
+.logo{flex:1}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;white-space:nowrap;color:var(--ink)}
+.tag::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--tc)}
+h2.gh{display:flex;gap:8px;align-items:center;font-size:15px}h2.gh .tag{font-size:15px}h2.gh .tag::before{width:14px;height:14px}
+.sub{font-size:12px;color:var(--mute);font-weight:400}
+.mini.ok{background:var(--grn);border-color:var(--grn);color:#fff}
+.brow{grid-template-columns:96px minmax(0,1fr) 100px 80px 90px 100px 70px 250px;padding-left:8px}
+.brow .ttl a{color:inherit}
+.qty,.money{font-size:13px;font-weight:600;white-space:nowrap}
+.bst{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;text-align:center;white-space:nowrap}
+.bst.pending{background:var(--yel);color:#1b1212}.bst.approved{background:var(--grn);color:#fff}.bst.ordered{background:var(--ink);color:var(--bg)}
+.bst.received{background:var(--grnbg);color:var(--grnink)}.bst.rejected{background:var(--red);color:#fff}.bst.cancelled{background:var(--soft);color:var(--mute)}
+@media(max-width:860px){
+ .brow{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"b t t" "q m w" "d a a";padding:6px 10px}
+ .brow .bst{grid-area:b}.brow .ttl{grid-area:t;white-space:normal}.brow .part{display:none}.brow .qty{grid-area:q}.brow .money{grid-area:m}.brow .who{grid-area:w;text-align:right}.brow .due{grid-area:d}.brow .acts{grid-area:a;flex-wrap:wrap}
+}
+table.perm{border-collapse:separate;border-spacing:0;min-width:560px;width:100%;font-size:13px}
+.perm th,.perm td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:center}
+.perm th.pl{text-align:left;font-weight:500}
+.perm thead th{vertical-align:bottom}
+.perm thead small{display:block;color:var(--mute);font-weight:400}
+.perm input{width:22px;height:22px;min-height:0;accent-color:var(--red)}
+.rname{background:none;border:0;font-weight:700;color:var(--red2);padding:2px}
+nav button{flex:none}
+@media(max-width:700px){.mrow>.sub:not(.hide){grid-column:1}.mrow>.acts{grid-column:2;grid-row:1/span 2}}

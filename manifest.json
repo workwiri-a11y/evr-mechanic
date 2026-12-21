@@ -1,6 +1,6 @@
 {
-  "name": "EVR Mechanic",
-  "short_name": "EVR Mech",
+  "name": "EVR",
+  "short_name": "EVR",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

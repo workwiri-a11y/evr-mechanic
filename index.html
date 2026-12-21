@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#d7141a">
-<title>EVR Mechanic</title>
+<title>EVR</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="EVR Mech">
+<meta name="apple-mobile-web-app-title" content="EVR">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
@@ -17,7 +17,7 @@
 <body>
 <div class="login" id="loginView" hidden>
   <form id="fLogin">
-    <img class="loginLogo" src="logo.png" alt="EVR"><h1>ฝ่าย Mechanic</h1>
+    <img class="loginLogo" src="logo.png" alt="EVR"><h1>ระบบงานชมรม EVR</h1>
     <p>ล็อกอินด้วยชื่อผู้ใช้และรหัสผ่านที่ admin ให้มา</p>
     <label>ชื่อผู้ใช้<input id="lUser" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
     <label>รหัสผ่าน<input id="lPass" type="password" autocomplete="current-password" required></label>
@@ -29,7 +29,8 @@
 <div id="appView" hidden>
 <header>
   <div class="bar">
-    <h1 class="logo"><span class="logoChip"><img src="logo.png" alt="EVR"></span>Mechanic</h1>
+    <h1 class="logo"><span class="logoChip"><img src="logo.png" alt="EVR"></span></h1>
+    <select id="teamSel" class="pill tsel" aria-label="เลือกฝ่าย"></select>
     <button class="pill" id="install" hidden>ติดตั้งแอป</button>
     <button class="pill" id="inboxBtn">แจ้งเตือน <b id="inboxN" hidden></b></button>
     <button class="pill" id="meTag"></button>
@@ -38,8 +39,9 @@
     <button data-v="tasks" aria-current="true">งาน</button>
     <button data-v="plan">ตารางช่วงงาน</button>
     <button data-v="days">ใครเข้าวันไหน</button>
-    <button data-v="team">ทีม</button>
-    <button data-v="admin" id="adminTab" hidden>ผู้ดูแล</button>
+    <button data-v="buy">ขอซื้อ</button>
+    <button data-v="team">สมาชิก</button>
+    <button data-v="admin" id="adminTab" hidden>ตั้งค่า</button>
   </nav>
 </header>
 <main>
@@ -84,12 +86,35 @@
     <p class="legend">แตะช่องของตัวเอง: ว่าง → ✓ เข้า → ½ บางช่วง → ✗ ไม่ว่าง</p>
   </section>
 
+  <section id="v-buy" hidden>
+    <div class="tools" id="bfilters">
+      <button class="f" data-f="open" aria-pressed="true">ยังไม่จบ</button>
+      <button class="f" data-f="pending" aria-pressed="false">รออนุมัติ</button>
+      <button class="f" data-f="mine" aria-pressed="false">ของฉัน</button>
+      <button class="f" data-f="all" aria-pressed="false">ทั้งหมด</button>
+      <button class="add" id="addBuy" hidden>+ ขอซื้อของ</button>
+    </div>
+    <div class="strip" id="buySum"></div>
+    <div id="buyList"></div>
+  </section>
+
   <section id="v-team" hidden><div id="teamList" class="list"></div></section>
 
   <section id="v-admin" hidden>
-    <h2 style="display:flex;align-items:center">สมาชิก ชื่อผู้ใช้ และรหัสผ่าน <button class="add" id="addMem">+ เพิ่มสมาชิก</button></h2>
-    <p class="legend">ตั้งชื่อผู้ใช้กับรหัสผ่านให้แต่ละคน แล้วส่งให้เขาไปล็อกอิน ใส่อีเมลไว้เพื่อให้ได้รับแจ้งเตือน</p>
-    <div id="memAdmin" class="list"></div>
+    <div id="memSec">
+      <h2 style="display:flex;align-items:center">สมาชิก ชื่อผู้ใช้ และรหัสผ่าน <button class="add" id="addMem">+ เพิ่มสมาชิก</button></h2>
+      <p class="legend">ตั้งฝ่าย บทบาท ชื่อผู้ใช้ และรหัสผ่านให้แต่ละคน ใส่อีเมลไว้เพื่อให้ได้รับแจ้งเตือน (ดูตามฝ่ายที่เลือกด้านบน)</p>
+      <div id="memAdmin" class="list"></div>
+    </div>
+    <div id="roleSec" hidden>
+      <h2 style="display:flex;align-items:center">บทบาทและสิทธิ์ <button class="add" id="addRole">+ เพิ่มบทบาท</button></h2>
+      <p class="legend">ติ๊กเพื่อให้สิทธิ์ บันทึกทันที · กดชื่อบทบาทเพื่อเปลี่ยนชื่อหรือลบ · คนที่มีสิทธิ์ "อนุมัติการซื้อ" จะได้อีเมลทุกครั้งที่มีคำขอซื้อ</p>
+      <div class="scroll"><table class="perm" id="roleTable"></table></div>
+    </div>
+    <div id="teamSec" hidden>
+      <h2 style="display:flex;align-items:center">ฝ่าย <button class="add" id="addTeam">+ เพิ่มฝ่าย</button></h2>
+      <div id="teamAdmin" class="list"></div>
+    </div>
   </section>
 </main>
 </div>
@@ -104,8 +129,9 @@
         <label><input type="radio" name="tPrio" id="tP2" value="2"><span class="c2" aria-label="เหลือง ด่วน"></span></label>
         <label><input type="radio" name="tPrio" id="tP3" value="3"><span class="c3" aria-label="เขียว ไม่รีบ"></span></label>
       </div></div>
-    <label>ส่วนของรถ<select id="tPart"></select></label>
+    <label>ฝ่าย<select id="tTeam"></select></label>
   </div>
+  <label>หมวด / ส่วนของรถ <small>เลือกหรือพิมพ์เอง</small><input id="tPart" list="partList" autocomplete="off"><datalist id="partList"></datalist></label>
   <div class="row2">
     <label>สั่งงานให้<select id="tOwner"></select></label>
     <label>ผู้ช่วย<select id="tHelper"></select></label>
@@ -189,12 +215,13 @@
   </div>
   <div class="row2">
     <label>ตั้งรหัสผ่านใหม่ <small id="mPassHint"></small><input id="mPass" type="text" autocomplete="off"></label>
-    <label>สิทธิ์<select id="mRole"><option value="member">สมาชิก</option><option value="admin">admin</option></select></label>
+    <label>ฝ่าย<select id="mTeam"></select></label>
   </div>
+  <label>บทบาท <small>กำหนดว่าทำอะไรได้บ้าง ตั้งได้ในหน้าตั้งค่า</small><select id="mRole"></select></label>
   <label>อีเมล (รับแจ้งเตือน)<input id="mEmail" type="email" inputmode="email"></label>
   <div class="row2">
     <label>ชั้นปี / สาขา<input id="mYear"></label>
-    <label>ถนัดด้านไหน<select id="mSkill"></select></label>
+    <label>ถนัดด้านไหน<input id="mSkill" list="skillList" autocomplete="off"><datalist id="skillList"></datalist></label>
   </div>
   <div class="row2">
     <label>เบอร์โทร<input id="mPhone" inputmode="tel"></label>
@@ -202,6 +229,52 @@
   </div>
   <div class="dfoot">
     <button type="button" class="btn danger" id="mDel" hidden>ลบสมาชิก</button>
+    <button type="button" class="btn" data-close>ยกเลิก</button>
+    <button type="submit" class="btn pri">บันทึก</button>
+  </div>
+</form></dialog>
+
+<dialog id="dBuy"><form id="fBuy">
+  <h3 id="bHead">ขอซื้อของ</h3>
+  <label>ซื้ออะไร<input id="bItem" required></label>
+  <div class="row2">
+    <label>จำนวน<input id="bQty" type="number" min="1" step="1" inputmode="numeric" required></label>
+    <label>หน่วย <small>เช่น ชิ้น ม้วน เมตร</small><input id="bUnit"></label>
+  </div>
+  <div class="row2">
+    <label>ราคาประมาณต่อหน่วย (บาท)<input id="bPrice" type="number" min="0" step="any" inputmode="decimal"></label>
+    <label>ต้องใช้ภายในวันที่<input id="bNeed" type="date"></label>
+  </div>
+  <div class="row2">
+    <label>ฝ่ายที่ขอ<select id="bTeam"></select></label>
+    <label>ใช้กับงาน<select id="bTask"></select></label>
+  </div>
+  <label>ใช้ทำอะไร<textarea id="bReason"></textarea></label>
+  <label>ลิงก์ร้าน / สินค้า <small>ไม่ใส่ก็ได้</small><input id="bLink" type="url" inputmode="url"></label>
+  <div class="dfoot">
+    <button type="button" class="btn" data-close>ยกเลิก</button>
+    <button type="submit" class="btn pri">ส่งคำขอ</button>
+  </div>
+</form></dialog>
+
+<dialog id="dRole"><form id="fRole">
+  <h3 id="roHead">บทบาท</h3>
+  <label>ชื่อบทบาท<input id="roName" required></label>
+  <div class="dfoot">
+    <button type="button" class="btn danger" id="roDel" hidden>ลบบทบาท</button>
+    <button type="button" class="btn" data-close>ยกเลิก</button>
+    <button type="submit" class="btn pri">บันทึก</button>
+  </div>
+</form></dialog>
+
+<dialog id="dTeam"><form id="fTeam">
+  <h3 id="tmHead">ฝ่าย</h3>
+  <div class="row2">
+    <label>ชื่อฝ่าย<input id="tmName" required></label>
+    <label>สีประจำฝ่าย<input id="tmColor" type="color"></label>
+  </div>
+  <div class="dfoot">
+    <button type="button" class="btn danger" id="tmDel" hidden>ลบฝ่าย</button>
     <button type="button" class="btn" data-close>ยกเลิก</button>
     <button type="submit" class="btn pri">บันทึก</button>
   </div>
