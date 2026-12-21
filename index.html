@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#d7141a">
+<title>EVR Mechanic</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EVR Mech">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="login" id="loginView" hidden>
+  <form id="fLogin">
+    <h1>Mechanic · EVR</h1>
+    <p>ล็อกอินด้วยชื่อผู้ใช้และรหัสผ่านที่ admin ให้มา</p>
+    <label>ชื่อผู้ใช้<input id="lUser" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
+    <label>รหัสผ่าน<input id="lPass" type="password" autocomplete="current-password" required></label>
+    <p class="err" id="lErr" hidden></p>
+    <button class="btn pri" type="submit" id="lGo">เข้าสู่ระบบ</button>
+  </form>
+</div>
+
+<div id="appView" hidden>
+<header>
+  <div class="bar">
+    <h1 class="logo">Mechanic · EVR</h1>
+    <button class="pill" id="install" hidden>ติดตั้งแอป</button>
+    <button class="pill" id="inboxBtn">แจ้งเตือน <b id="inboxN" hidden></b></button>
+    <button class="pill" id="meTag"></button>
+  </div>
+  <nav id="tabs">
+    <button data-v="tasks" aria-current="true">งาน</button>
+    <button data-v="plan">ตารางช่วงงาน</button>
+    <button data-v="days">ใครเข้าวันไหน</button>
+    <button data-v="team">ทีม</button>
+    <button data-v="admin" id="adminTab" hidden>ผู้ดูแล</button>
+  </nav>
+</header>
+<main>
+  <div id="gate" class="banner" hidden></div>
+  <div class="strip" id="strip"></div>
+
+  <section id="v-tasks">
+    <div class="tools" id="filters">
+      <button class="f" data-f="all" aria-pressed="true">ทั้งหมด</button>
+      <button class="f" data-f="mine" aria-pressed="false">งานของฉัน</button>
+      <button class="f" data-f="free" aria-pressed="false">ยังไม่มีคนรับ</button>
+      <button class="f" data-f="ready" aria-pressed="false">เริ่มได้เลย</button>
+      <button class="f" data-f="p1" aria-pressed="false" aria-label="เฉพาะสีแดง"><span class="dot c1"></span></button>
+      <button class="f" data-f="p2" aria-pressed="false" aria-label="เฉพาะสีเหลือง"><span class="dot c2"></span></button>
+      <button class="f" data-f="p3" aria-pressed="false" aria-label="เฉพาะสีเขียว"><span class="dot c3"></span></button>
+      <button class="add" id="addTask" hidden>+ เพิ่มงาน</button>
+    </div>
+    <div id="taskList"></div>
+  </section>
+
+  <section id="v-plan" hidden>
+    <div class="wk">
+      <button class="mini" id="pPrev" aria-label="ย้อนหลัง">‹</button>
+      <strong id="pLabel"></strong>
+      <button class="mini" id="pNext" aria-label="ถัดไป">›</button>
+      <button class="mini" id="pNow">วันนี้</button>
+      <span id="pWarn" class="warn" hidden></span>
+    </div>
+    <div class="scroll"><div id="plan" class="plan"></div></div>
+    <p class="legend">แถบลาย = ค้าง/รอของ · ขอบดำหนา = งานของคนเดียวกันทับช่วงกัน · แถวล่าง = จำนวนงานที่ต้องส่งวันนั้น (พื้นดำเมื่อชนกัน)</p>
+    <div id="noDateWrap"><h2>ยังไม่ได้ลงวัน</h2><div id="noDate" class="rows"></div></div>
+  </section>
+
+  <section id="v-days" hidden>
+    <div class="wk">
+      <button class="mini" id="wPrev" aria-label="สัปดาห์ก่อน">‹</button>
+      <strong id="wLabel"></strong>
+      <button class="mini" id="wNext" aria-label="สัปดาห์ถัดไป">›</button>
+      <button class="mini" id="wNow">สัปดาห์นี้</button>
+    </div>
+    <div class="scroll"><table class="av" id="avTable"></table></div>
+    <p class="legend">แตะช่องของตัวเอง: ว่าง → ✓ เข้า → ½ บางช่วง → ✗ ไม่ว่าง</p>
+  </section>
+
+  <section id="v-team" hidden><div id="teamList" class="list"></div></section>
+
+  <section id="v-admin" hidden>
+    <h2 style="display:flex;align-items:center">สมาชิก ชื่อผู้ใช้ และรหัสผ่าน <button class="add" id="addMem">+ เพิ่มสมาชิก</button></h2>
+    <p class="legend">ตั้งชื่อผู้ใช้กับรหัสผ่านให้แต่ละคน แล้วส่งให้เขาไปล็อกอิน ใส่อีเมลไว้เพื่อให้ได้รับแจ้งเตือน</p>
+    <div id="memAdmin" class="list"></div>
+  </section>
+</main>
+</div>
+
+<dialog id="dTask"><form id="fTask">
+  <h3 id="tHead">งานใหม่</h3>
+  <label>ชื่องาน<textarea id="tTitle" required></textarea></label>
+  <div class="row2">
+    <div><div style="font-size:13px;font-weight:600;margin-bottom:4px">ความด่วน</div>
+      <div class="prio">
+        <label><input type="radio" name="tPrio" id="tP1" value="1"><span class="c1" aria-label="แดง ด่วนที่สุด"></span></label>
+        <label><input type="radio" name="tPrio" id="tP2" value="2"><span class="c2" aria-label="เหลือง ด่วน"></span></label>
+        <label><input type="radio" name="tPrio" id="tP3" value="3"><span class="c3" aria-label="เขียว ไม่รีบ"></span></label>
+      </div></div>
+    <label>ส่วนของรถ<select id="tPart"></select></label>
+  </div>
+  <div class="row2">
+    <label>สั่งงานให้<select id="tOwner"></select></label>
+    <label>ผู้ช่วย<select id="tHelper"></select></label>
+  </div>
+  <div class="row2">
+    <label>เริ่มวันไหน<input type="date" id="tStart"></label>
+    <label>ต้องส่งวันไหน<input type="date" id="tDue"></label>
+  </div>
+  <p id="tClash" class="warn" hidden></p>
+  <label>ต้องรองานไหนเสร็จก่อน<select id="tAfter"></select></label>
+  <label>หมายเหตุ / ของที่ต้องใช้<textarea id="tNote"></textarea></label>
+  <div class="dfoot">
+    <button type="button" class="btn danger" id="tDel" hidden>ลบงาน</button>
+    <button type="button" class="btn" data-close>ยกเลิก</button>
+    <button type="submit" class="btn pri">บันทึก</button>
+  </div>
+</form></dialog>
+
+<dialog id="dHand"><form id="fHand">
+  <h3>ส่งต่องาน</h3>
+  <p id="hTaskName" class="box"></p>
+  <label>ส่งให้<select id="hTo" required></select></label>
+  <label>ทำถึงไหนแล้ว<textarea id="hDone"></textarea></label>
+  <label>ต้องทำอะไรต่อ<textarea id="hNext"></textarea></label>
+  <label>ของ/เครื่องมืออยู่ไหน<input id="hWhere"></label>
+  <div class="dfoot">
+    <button type="button" class="btn" data-close>ยกเลิก</button>
+    <button type="submit" class="btn pri">ส่งคำขอ</button>
+  </div>
+</form></dialog>
+
+<dialog id="dConf"><form id="fConf">
+  <h3 id="cHead"></h3>
+  <div id="cBody" class="big"></div>
+  <div class="dfoot">
+    <button type="button" class="btn" id="cNo">ยกเลิก</button>
+    <button type="submit" class="btn pri" id="cYes">ยืนยัน</button>
+  </div>
+</form></dialog>
+
+<dialog id="dReq"><form id="fReq">
+  <h3 id="rHead"></h3>
+  <div id="rBody" class="box"></div>
+  <p class="legend">ถ้ากดรับ งานนี้จะเป็นของคุณ ถ้าปฏิเสธ งานจะกลับไปที่คนส่ง</p>
+  <div class="dfoot">
+    <button type="button" class="btn" id="rLater">ไว้ก่อน</button>
+    <button type="button" class="btn danger" id="rNo" style="margin-right:0">ปฏิเสธ</button>
+    <button type="submit" class="btn ok">รับงาน</button>
+  </div>
+</form></dialog>
+
+<dialog id="dInbox"><form id="fInbox">
+  <h3>แจ้งเตือน</h3>
+  <div id="inbox" class="inbox"></div>
+  <div class="dfoot"><button type="button" class="btn" data-close>ปิด</button></div>
+</form></dialog>
+
+<dialog id="dMe"><form id="fMe">
+  <h3 id="meHead"></h3>
+  <label>อีเมล (รับแจ้งเตือน)<input id="meEmail" type="email" inputmode="email"></label>
+  <div class="row2">
+    <label>เบอร์โทร<input id="mePhone" inputmode="tel"></label>
+    <label>Line ID<input id="meLine"></label>
+  </div>
+  <div class="row2">
+    <label>รหัสผ่านเดิม <small>ถ้าจะเปลี่ยนรหัส</small><input id="meOld" type="password" autocomplete="current-password"></label>
+    <label>รหัสผ่านใหม่<input id="meNew" type="password" autocomplete="new-password"></label>
+  </div>
+  <div class="dfoot">
+    <button type="button" class="btn danger" id="logout">ออกจากระบบ</button>
+    <button type="button" class="btn" data-close>ปิด</button>
+    <button type="submit" class="btn pri">บันทึก</button>
+  </div>
+</form></dialog>
+
+<dialog id="dMem"><form id="fMem">
+  <h3 id="mHead">สมาชิก</h3>
+  <div class="row2">
+    <label>ชื่อเล่น<input id="mNick" required></label>
+    <label>ชื่อผู้ใช้ (ล็อกอิน)<input id="mUser" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <div class="row2">
+    <label>ตั้งรหัสผ่านใหม่ <small id="mPassHint"></small><input id="mPass" type="text" autocomplete="off"></label>
+    <label>สิทธิ์<select id="mRole"><option value="member">สมาชิก</option><option value="admin">admin</option></select></label>
+  </div>
+  <label>อีเมล (รับแจ้งเตือน)<input id="mEmail" type="email" inputmode="email"></label>
+  <div class="row2">
+    <label>ชั้นปี / สาขา<input id="mYear"></label>
+    <label>ถนัดด้านไหน<select id="mSkill"></select></label>
+  </div>
+  <div class="row2">
+    <label>เบอร์โทร<input id="mPhone" inputmode="tel"></label>
+    <label>Line ID<input id="mLine"></label>
+  </div>
+  <div class="dfoot">
+    <button type="button" class="btn danger" id="mDel" hidden>ลบสมาชิก</button>
+    <button type="button" class="btn" data-close>ยกเลิก</button>
+    <button type="submit" class="btn pri">บันทึก</button>
+  </div>
+</form></dialog>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
