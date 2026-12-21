@@ -199,3 +199,8 @@ h4.sec{margin:4px 0 -4px;font-size:14px;color:var(--mute)}
  .srow .stw:nth-of-type(4){grid-area:c}.srow .stw:nth-of-type(5){grid-area:d2}.srow .who{grid-area:w}.srow .due{grid-area:du}.srow .acts{grid-area:a}
 }
 .logo{flex:1 0 auto}.logoChip img{width:auto;max-width:none}
+
+dialog.wide{width:min(820px,calc(100% - 24px))}
+table.imp{width:100%;border-collapse:collapse;font-size:13px}
+.imp th,.imp td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.imp select{min-height:34px;padding:4px 8px;font-size:13px}

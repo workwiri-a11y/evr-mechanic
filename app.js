@@ -479,6 +479,7 @@ $('logout').onclick=async()=>{$('dMe').close();try{await call('logout')}catch(_)
 function renderAdmin(){
   if(!(can('member.manage')||can('sys')))return;
   $('memSec').hidden=!can('member.manage');
+  $('impAllTeam').innerHTML='<option value="">ตั้งฝ่ายให้ทุกคน…</option>'+teamList().map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
   $('memAdmin').innerHTML=memList().filter(([,m])=>inTeam(m.team)).map(([id,m])=>`<div class="mrow" data-id="${esc(id)}"><span><span class="nm">${esc(m.nick)}</span> ${tTag(m.team)} <span class="chip h">${esc(roles[m.role]?.name||'-')}</span></span>
     <span class="sub">ชื่อผู้ใช้: <b>${m.username?esc(m.username):'<span class="wait">ยังไม่ตั้ง</span>'}</b>${m.hasPass?'':' · <span class="wait">ยังไม่มีรหัส</span>'}</span>
     <span class="sub hide">${m.email?esc(m.email):'<span class="wait">ไม่มีอีเมล</span>'}</span>
@@ -522,6 +523,50 @@ function openMem(id){
   $('dMem').showModal();
 }
 $('addMem').onclick=()=>openMem(null);
+/* bulk import members (paste from Excel) */
+let impRows=[];
+const baseNick=n=>n.replace(/\(.*?\)/g,'').trim();
+function guessMatch(n){
+  const L=memList();let m=L.find(([,x])=>x.nick===n);if(m)return m[0];
+  const b=baseNick(n);if(b.length<3)return '';
+  const hit=L.filter(([,x])=>x.nick.includes(b)||(x.nick.length>=3&&b.includes(x.nick)));return hit.length===1?hit[0][0]:'';
+}
+function parseMembers(t){
+  let rows=t.split(/\r?\n/).map(l=>l.split(l.includes('\t')?'\t':',').map(c=>c.trim())).filter(r=>r.some(Boolean));
+  let col={dept:0,year:1,phone:2,nick:3,email:-1,team:-1};
+  const h=rows[0]||[],f=k=>h.findIndex(c=>k.some(x=>c.includes(x)));
+  if(f(['ชื่อเล่น','ชื่อ'])>=0){col={dept:f(['สาขา']),year:f(['ชั้นปี','ปี']),phone:f(['เบอร์','โทร']),nick:f(['ชื่อเล่น','ชื่อ']),email:f(['อีเมล','email']),team:f(['ฝ่าย','ทีม'])};rows=rows.slice(1)}
+  const g=(r,i)=>i>=0?(r[i]||''):'';
+  const used=new Set();
+  return rows.map(r=>{let nick=g(r,col.nick);if(!nick)return null;
+    if(used.has(nick)){let k=2;while(used.has(nick+' '+k))k++;nick=nick+' '+k}used.add(nick);
+    const y=g(r,col.year),d=g(r,col.dept);
+    const year=[/^\d+$/.test(y)?'ปี '+y:y,d].filter(Boolean).join(' ');
+    const tn=g(r,col.team).toLowerCase(),team=(teamList().find(t=>tn&&t.name.toLowerCase().includes(tn))||{}).id||'';
+    const match=guessMatch(nick);
+    return {nick,year,phone:g(r,col.phone),email:g(r,col.email),match,team:team||members[match]?.team||curTeam||myTeam()};
+  }).filter(Boolean);
+}
+function renderImp(){
+  const tOpt=v=>teamList().map(t=>`<option value="${esc(t.id)}" ${t.id===v?'selected':''}>${esc(t.name)}</option>`).join('');
+  const mOpt=v=>`<option value="">เพิ่มเป็นคนใหม่</option>`+memList().map(([i,m])=>`<option value="${esc(i)}" ${i===v?'selected':''}>อัปเดต ${esc(m.nick)}</option>`).join('');
+  $('impPrev').innerHTML=impRows.length?`<table class="imp"><thead><tr><th>ชื่อเล่น</th><th>ปี / สาขา</th><th>เบอร์</th><th>ฝ่าย</th><th>คนในระบบ</th></tr></thead><tbody>${impRows.map((r,i)=>`<tr data-i="${i}"><td><b>${esc(r.nick)}</b></td><td>${esc(r.year)}</td><td>${esc(r.phone)}</td><td><select data-k="team">${tOpt(r.team)}</select></td><td><select data-k="match">${mOpt(r.match)}</select></td></tr>`).join('')}</tbody></table>`:'';
+  $('impGo').disabled=!impRows.length;$('impGo').textContent=impRows.length?`บันทึก ${impRows.length} คน`:'บันทึก';
+  $('impInfo').textContent=impRows.length?`ใหม่ ${impRows.filter(r=>!r.match).length} คน · อัปเดตคนเดิม ${impRows.filter(r=>r.match).length} คน`:'';
+}
+$('impMem').onclick=()=>{$('impText').value='';impRows=[];renderImp();$('dImp').showModal()};
+$('impText').addEventListener('input',()=>{impRows=parseMembers($('impText').value);renderImp()});
+$('impPrev').addEventListener('change',e=>{const s=e.target.closest('select[data-k]');if(!s)return;impRows[s.closest('tr').dataset.i][s.dataset.k]=s.value;renderImp()});
+$('impAllTeam').addEventListener('change',e=>{if(!e.target.value)return;impRows.forEach(r=>r.team=e.target.value);e.target.value='';renderImp()});
+$('fImp').addEventListener('submit',async e=>{e.preventDefault();if(!impRows.length)return;
+  const rows=impRows.slice();$('impGo').disabled=true;let ok=0,bad=[];
+  for(const [i,r] of rows.entries()){
+    $('impGo').textContent=`กำลังบันทึก ${i+1}/${rows.length}…`;
+    const old=r.match?members[r.match]:null;
+    const m=old?{...old,id:r.match,team:r.team,year:r.year||old.year,phone:r.phone||old.phone,email:r.email||old.email}:{id:'',nick:r.nick,team:r.team,role:'R_MEMBER',year:r.year,phone:r.phone,email:r.email};
+    try{await call('saveMember',{member:m});ok++}catch(err){bad.push(r.nick+' ('+err.message+')')}
+  }
+  $('dImp').close();toast('บันทึกแล้ว '+ok+' คน'+(bad.length?' · ไม่สำเร็จ: '+bad.join(', '):''));await sync(true)});
 $('fMem').addEventListener('submit',async e=>{e.preventDefault();
   const p={member:{id:editM||'',nick:$('mNick').value.trim(),username:$('mUser').value.trim(),team:$('mTeam').value,role:$('mRole').disabled?'':$('mRole').value,email:$('mEmail').value.trim(),year:$('mYear').value.trim(),skill:$('mSkill').value.trim(),phone:$('mPhone').value.trim(),line:$('mLine').value.trim()}};
   if($('mPass').value)p.password=$('mPass').value;
