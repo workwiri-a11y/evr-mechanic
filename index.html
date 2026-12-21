@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="EVR">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=12">
+<link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
 <div class="login" id="loginView" hidden>
@@ -263,9 +263,10 @@
     <label>หน่วย <small>เช่น ชิ้น ม้วน เมตร</small><input id="bUnit"></label>
   </div>
   <div class="row2">
-    <label>ราคาประมาณต่อหน่วย (บาท)<input id="bPrice" type="number" min="0" step="any" inputmode="decimal"></label>
-    <label>ต้องใช้ภายในวันที่<input id="bNeed" type="date"></label>
+    <label>ราคาต่อหน่วย (บาท)<input id="bPrice" inputmode="decimal" placeholder="เช่น 1,250" autocomplete="off"></label>
+    <label>ราคารวม (บาท) <small>พิมพ์ช่องไหนก็ได้</small><input id="bTotal" inputmode="decimal" placeholder="คำนวณให้เอง" autocomplete="off"></label>
   </div>
+  <label>ต้องใช้ภายในวันที่<input id="bNeed" type="date"></label>
   <div class="row2">
     <label>ฝ่ายที่ขอ<select id="bTeam"></select></label>
     <label>ใช้กับงาน<select id="bTask"></select></label>
@@ -363,7 +364,7 @@
 </form></dialog>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="config.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="config.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

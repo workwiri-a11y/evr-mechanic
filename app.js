@@ -358,14 +358,19 @@ function openBuy(id){
   editB=id;const b=id?buys.find(x=>x.id===id):{qty:1,team:curTeam||myTeam()};
   $('bHead').textContent=id?'แก้ไขคำขอซื้อ':'ขอซื้อของ';
   opts($('bTeam'),teamList().map(x=>[x.id,x.name]),b.team||myTeam());
-  $('bItem').value=b.item||'';$('bQty').value=b.qty||1;$('bUnit').value=b.unit||'';$('bPrice').value=Number(b.price)||'';
+  $('bItem').value=b.item||'';$('bQty').value=b.qty||1;$('bUnit').value=b.unit||'';$('bPrice').value=Number(b.price)?Number(b.price).toLocaleString('en-US'):'';$('bTotal').value=Number(b.price)?(Number(b.price)*(Number(b.qty)||1)).toLocaleString('en-US'):'';
   $('bLink').value=b.link||'';$('bReason').value=b.reason||'';$('bNeed').value=b.needBy||'';
   opts($('bTask'),taskList().filter(([,t])=>t.status!=='done').map(([i,t])=>[i,i+' '+t.title.slice(0,40)]),b.task||'','ไม่ผูกกับงาน');
   $('dBuy').showModal();
 }
 $('addBuy').onclick=()=>openBuy(null);
+const num=v=>Number(String(v||'').replace(/[^0-9.]/g,''))||0;
+const fmt=n=>n?(Math.round(n*100)/100).toLocaleString('en-US'):'';
+$('bPrice').addEventListener('input',()=>{$('bTotal').value=fmt(num($('bPrice').value)*(num($('bQty').value)||1))});
+$('bTotal').addEventListener('input',()=>{$('bPrice').value=fmt(num($('bTotal').value)/(num($('bQty').value)||1))});
+$('bQty').addEventListener('input',()=>{if($('bPrice').value)$('bTotal').value=fmt(num($('bPrice').value)*(num($('bQty').value)||1))});
 $('fBuy').addEventListener('submit',async e=>{e.preventDefault();
-  const buy={id:editB||'',team:$('bTeam').value,item:$('bItem').value.trim(),qty:$('bQty').value,unit:$('bUnit').value.trim(),price:$('bPrice').value,link:$('bLink').value.trim(),reason:$('bReason').value.trim(),needBy:$('bNeed').value,task:$('bTask').value};
+  const buy={id:editB||'',team:$('bTeam').value,item:$('bItem').value.trim(),qty:$('bQty').value,unit:$('bUnit').value.trim(),price:num($('bPrice').value),link:$('bLink').value.trim(),reason:$('bReason').value.trim(),needBy:$('bNeed').value,task:$('bTask').value};
   if(!buy.item)return;$('dBuy').close();
   if(!editB&&!await confirmBox('ยืนยันส่งคำขอซื้อ',`<b>${esc(buy.item)}</b> × ${esc(buy.qty)} ${esc(buy.unit)}${Number(buy.price)?'<br>ประมาณ '+baht(buy.price*buy.qty):''}<br><small style="color:var(--mute)">ระบบจะแจ้งฝ่ายจัดซื้อทางอีเมล</small>`,'ส่งคำขอ'))return;
   await act('buyRequest',{buy},j=>editB?'บันทึกแล้ว':j.mailed?'ส่งคำขอแล้ว แจ้งฝ่ายจัดซื้อ '+j.mailed+' คนทางอีเมล':j.buyers?'ส่งคำขอแล้ว (ส่งเมลไม่สำเร็จ)':'ส่งคำขอแล้ว (ยังไม่มีใครมีสิทธิ์อนุมัติที่ใส่อีเมลไว้)');
