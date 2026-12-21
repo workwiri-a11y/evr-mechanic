@@ -14,7 +14,9 @@ button:disabled{cursor:default;opacity:.45}
 :focus-visible{outline:3px solid var(--yel);outline-offset:2px}
 header{background:var(--red);color:#fff;position:sticky;top:0;z-index:20}
 .bar{max-width:1240px;margin:auto;padding:8px 16px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.logo{font-weight:700;font-size:20px;margin:0;flex:1;white-space:nowrap}
+.logo{font-weight:700;font-size:20px;margin:0;flex:1;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.logoChip{background:#fff;border-radius:8px;padding:3px 6px;display:inline-flex}.logoChip img{height:22px;display:block}
+.loginLogo{width:100%;max-width:300px;height:auto;justify-self:center;margin-bottom:4px}
 .pill{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;min-height:38px;white-space:nowrap}
 .pill b{background:var(--yel);color:#1b1212;border-radius:999px;padding:0 7px;font-size:12px}
 .pill .role{background:#fff;color:var(--red);border-radius:999px;padding:0 7px;font-size:11px}
