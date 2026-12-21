@@ -1,5 +1,5 @@
 // network-first: always get the newest version, fall back to cache when offline
-const C='evr-v7';
+const C='evr-v8';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','styles.css','app.js','config.js','manifest.json','icon-192.png','logo.png'])).catch(()=>{}))});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
