@@ -35,7 +35,8 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clear
 async function call(action,payload={}){
   if(!API)throw new Error('ยังไม่ได้ใส่ลิงก์หลังบ้านใน config.js');
   const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token,...payload})});
-  const j=await r.json();
+  const txt=await r.text();let j;
+  try{j=JSON.parse(txt)}catch(_){throw new Error('หลังบ้านยังไม่พร้อม: เช็กว่า Deploy เป็น Web app, Who has access = Anyone และกด New version แล้ว')}
   if(j.error==='auth'){logoutLocal();throw new Error('กรุณาล็อกอินใหม่')}
   if(j.error)throw new Error(j.error==='wrong'?'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูก':j.error);
   return j;
