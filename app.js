@@ -18,7 +18,7 @@ let token='',ver='',me='',perms=[],allPerms=[];
 let members={},tasks={},avail={},reqs=[],buys=[],teams={},roles={},spons=null,sfilter='open',sq='',editS=null;
 let view='tasks',filter='all',bfilter='open',weekOff=0,planOff=0,editT=null,editM=null,handT=null,curReq=null,editB=null,editTeam=null,editRole=null,curTeam=null;
 const seen=new Set();
-try{token=localStorage.getItem('evr-token')||'';curTeam=localStorage.getItem('evr-team')}catch(_){}
+try{token=localStorage.getItem('evr-token')||'';curTeam=localStorage.getItem('evr-team');if(localStorage.getItem('evr-api')!==API){token='';localStorage.removeItem('evr-token');localStorage.setItem('evr-api',API)}}catch(_){}
 
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
