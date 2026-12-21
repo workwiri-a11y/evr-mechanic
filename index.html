@@ -40,6 +40,7 @@
     <button data-v="plan">ตารางช่วงงาน</button>
     <button data-v="days">ใครเข้าวันไหน</button>
     <button data-v="buy">ขอซื้อ</button>
+    <button data-v="spon" hidden>สปอนเซอร์</button>
     <button data-v="team">สมาชิก</button>
     <button data-v="admin" id="adminTab" hidden>ตั้งค่า</button>
   </nav>
@@ -96,6 +97,26 @@
     </div>
     <div class="strip" id="buySum"></div>
     <div id="buyList"></div>
+  </section>
+
+  <section id="v-spon" hidden>
+    <div class="tools" id="scats"></div>
+    <div class="tools" id="sfilters">
+      <button class="f" data-f="open" aria-pressed="true">ยังมีลุ้น</button>
+      <button class="f" data-f="todo" aria-pressed="false">ยังไม่โทร</button>
+      <button class="f" data-f="wait" aria-pressed="false">รอตอบ/โทรใหม่</button>
+      <button class="f" data-f="yes" aria-pressed="false">ตกลงแล้ว</button>
+      <button class="f" data-f="follow" aria-pressed="false">ถึงวันติดตาม</button>
+      <button class="f" data-f="mine" aria-pressed="false">ที่ฉันติดต่อ</button>
+      <button class="f" data-f="all" aria-pressed="false">ทั้งหมด</button>
+      <input id="sSearch" class="search" type="search" placeholder="ค้นหา ชื่อ เบอร์ ของ…" aria-label="ค้นหาสปอนเซอร์">
+      <button class="mini" id="expSpon">ดาวน์โหลด CSV</button>
+      <button class="mini" id="impSpon" hidden>นำเข้า CSV</button><input type="file" id="impFile" accept=".csv,text/csv" hidden>
+      <button class="add" id="addSpon" hidden>+ เพิ่มสปอนเซอร์</button>
+    </div>
+    <div class="strip" id="sponSum"></div>
+    <div id="sponList"></div>
+    <p class="legend">แถบซ้าย: เขียว = ตกลง · เหลือง = ไม่ชัวร์ · แดง = ไม่ตกลง · เปลี่ยนสถานะได้จากช่องเลือกในแถวเลย</p>
   </section>
 
   <section id="v-team" hidden><div id="teamList" class="list"></div></section>
@@ -277,6 +298,55 @@
     <button type="button" class="btn danger" id="tmDel" hidden>ลบฝ่าย</button>
     <button type="button" class="btn" data-close>ยกเลิก</button>
     <button type="submit" class="btn pri">บันทึก</button>
+  </div>
+</form></dialog>
+
+<dialog id="dSpon"><form id="fSpon">
+  <h3 id="sHead">สปอนเซอร์</h3>
+  <div class="row2">
+    <label>ชื่อ (แบรนด์)<input id="s_name" required></label>
+    <label>หมวด<input id="s_kind" list="kindList" autocomplete="off"><datalist id="kindList"></datalist></label>
+  </div>
+  <label>รายชื่อบริษัท<input id="s_company"></label>
+  <label>สินค้า / ของที่ขอ<input id="s_ask"></label>
+  <div class="row2">
+    <label>สถานะคำขอ<select id="s_call"></select></label>
+    <label>สปอนหรือไม่<select id="s_deal"></select></label>
+  </div>
+  <div class="row2">
+    <label>คนติดต่อ (ในชมรม)<input id="s_caller" list="callerList" autocomplete="off"><datalist id="callerList"></datalist></label>
+    <label>นัดติดตามวันที่ <small>เมลเตือนคนติดต่อ</small><input id="s_nextFollow" type="date"></label>
+  </div>
+  <div class="row2">
+    <label>เบอร์โทร<input id="s_phone" inputmode="tel"></label>
+    <label>อีเมล<input id="s_email" inputmode="email"></label>
+  </div>
+  <div class="row2">
+    <label>Line<input id="s_line"></label>
+    <label>การติดต่อ <small>ช่องทาง / ชื่อผู้ติดต่อ</small><input id="s_contact"></label>
+  </div>
+  <label>ที่อยู่<textarea id="s_address" rows="2"></textarea></label>
+  <h4 class="sec">ถ้าตกลงแล้ว</h4>
+  <div class="row2">
+    <label>ให้อะไร<input id="s_gives"></label>
+    <label>มูลค่า (บาท)<input id="s_value" type="number" min="0" step="any" inputmode="decimal"></label>
+  </div>
+  <div class="row2">
+    <label>ระดับ<input id="s_tier" list="tierList" autocomplete="off"><datalist id="tierList"></datalist></label>
+    <label>ได้รับหรือยัง<select id="s_got"><option value="">-</option><option>รอรับ</option><option>ได้รับแล้ว</option></select></label>
+  </div>
+  <label>มอบของ / สิ่งที่เราให้กลับ<input id="s_benefits"></label>
+  <label>เอกสาร (ลิงก์) <a id="sDocsLink" target="_blank" rel="noopener" hidden>เปิด</a><input id="s_docs" inputmode="url"></label>
+  <div class="row2">
+    <label>คุยล่าสุดวันที่<input id="s_lastContact" type="date"></label>
+    <span></span>
+  </div>
+  <label>หมายเหตุ<textarea id="s_note"></textarea></label>
+  <p class="legend" id="sMeta"></p>
+  <div class="dfoot">
+    <button type="button" class="btn danger" id="sDel" hidden>ลบ</button>
+    <button type="button" class="btn" data-close>ปิด</button>
+    <button type="submit" class="btn pri" id="sSave">บันทึก</button>
   </div>
 </form></dialog>
 

@@ -3,17 +3,19 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PARTS=['มอเตอร์/เครื่องยนต์','ไฟฟ้า/แบต','ช่วงล่าง','เบรก','ระบบส่งกำลัง','พวงมาลัย','เฟรม/ตัวถัง','ล้อ/ยาง','เครื่องมือ/อู่','เอกสาร','ติดต่อสปอนเซอร์','บัญชี/งบ','อื่นๆ'];
 const SKILLS=['ทั่วไป','มอเตอร์/เครื่องยนต์','ไฟฟ้า/แบต','ช่วงล่าง','เบรก','ระบบส่งกำลัง','เฟรม/ตัวถัง','งานเชื่อม/กลึง','CAD/ออกแบบ','วงจร/โปรแกรม','บัญชี/งบประมาณ','ประสานงาน/สปอนเซอร์'];
-const PERM_L={'task.view_all':'เห็นงานของทุกฝ่าย','task.take':'กดรับงานเองได้','task.edit_team':'เพิ่ม แก้ ลบงานในฝ่ายตัวเอง','task.assign_team':'สั่งงานในฝ่ายตัวเอง','task.edit_all':'เพิ่ม แก้ ลบงานทุกฝ่าย','task.assign_all':'สั่งงานทุกฝ่าย','avail.edit_others':'แก้วันเข้าของคนอื่น','buy.request':'ส่งคำขอซื้อ','buy.view_all':'ดูคำขอซื้อทุกฝ่าย','buy.manage':'อนุมัติและอัปเดตการซื้อ (ได้รับแจ้งเตือน)','member.manage':'จัดการสมาชิก ชื่อผู้ใช้ รหัส ฝ่าย บทบาท','sys':'ผู้ดูแลระบบ (ทำได้ทุกอย่าง)'};
+const PERM_L={'task.view_all':'เห็นงานของทุกฝ่าย','task.take':'กดรับงานเองได้','task.edit_team':'เพิ่ม แก้ ลบงานในฝ่ายตัวเอง','task.assign_team':'สั่งงานในฝ่ายตัวเอง','task.edit_all':'เพิ่ม แก้ ลบงานทุกฝ่าย','task.assign_all':'สั่งงานทุกฝ่าย','avail.edit_others':'แก้วันเข้าของคนอื่น','buy.request':'ส่งคำขอซื้อ','buy.view_all':'ดูคำขอซื้อทุกฝ่าย','buy.manage':'อนุมัติและอัปเดตการซื้อ (ได้รับแจ้งเตือน)','spon.view':'ดูข้อมูลสปอนเซอร์','spon.edit':'เพิ่ม แก้ ลบข้อมูลสปอนเซอร์ (ฝ่าย Sponsor ได้เองอัตโนมัติ)','member.manage':'จัดการสมาชิก ชื่อผู้ใช้ รหัส ฝ่าย บทบาท','sys':'ผู้ดูแลระบบ (ทำได้ทุกอย่าง)'};
 const BUY_ST={pending:'รออนุมัติ',approved:'อนุมัติแล้ว',rejected:'ไม่อนุมัติ',ordered:'สั่งซื้อแล้ว',received:'ได้ของแล้ว',cancelled:'ยกเลิก'};
 const ST=[['todo','ยังไม่เริ่ม'],['doing','กำลังทำ'],['stuck','ค้าง/รอของ'],['done','เสร็จแล้ว']];
 const DAYS=['อา','จ','อ','พ','พฤ','ศ','ส'];
 const CYCLE={'':'y',y:'h',h:'n',n:''},SYM={y:'✓',h:'½',n:'✗','':''};
-const VIEWS=['tasks','plan','days','buy','team','admin'];
+const VIEWS=['tasks','plan','days','buy','spon','team','admin'];
+const SP_ST=[['lead','รายชื่อ ยังไม่ติดต่อ'],['contacted','ติดต่อแล้ว'],['proposal','ส่งข้อเสนอแล้ว'],['confirmed','ตอบรับแล้ว'],['received','ได้รับแล้ว'],['declined','ปฏิเสธ']];
+const SP_KIND=['เงินสด','สิ่งของ','ส่วนลด','บริการ','สถานที่'];
 const API=window.EVR_API_URL||'';
 const POLL=15000;
 
 let token='',ver='',me='',perms=[],allPerms=[];
-let members={},tasks={},avail={},reqs=[],buys=[],teams={},roles={};
+let members={},tasks={},avail={},reqs=[],buys=[],teams={},roles={},spons=null,sfilter='open',sq='',editS=null;
 let view='tasks',filter='all',bfilter='open',weekOff=0,planOff=0,editT=null,editM=null,handT=null,curReq=null,editB=null,editTeam=null,editRole=null,curTeam=null;
 const seen=new Set();
 try{token=localStorage.getItem('evr-token')||'';curTeam=localStorage.getItem('evr-team')}catch(_){}
@@ -66,7 +68,7 @@ async function sync(force){
     lastOk=Date.now();$('gate').hidden=true;
     if(!j.same){ver=j.v;me=j.me;perms=j.perms||[];allPerms=j.allPerms||[];
       members={};j.members.forEach(m=>members[m.id]=m);
-      teams={};(j.teams||[]).forEach(t=>teams[t.id]=t);roles={};(j.roles||[]).forEach(r=>roles[r.id]=r);buys=j.purchases||[];
+      teams={};(j.teams||[]).forEach(t=>teams[t.id]=t);roles={};(j.roles||[]).forEach(r=>roles[r.id]=r);buys=j.purchases||[];spons=j.sponsors||null;
       if(curTeam==null||(curTeam&&!teams[curTeam]))curTeam=myTeam();
       tasks={};j.tasks.forEach(t=>tasks[t.id]=t);
       avail=j.avail||{};reqs=j.requests||[];render()}
@@ -101,6 +103,7 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('di
 function renderHead(){
   $('meTag').innerHTML=esc(nick(me))+(roles[members[me]?.role]?' <span class="role">'+esc(roles[members[me].role].name)+'</span>':'');
   $('adminTab').hidden=!(can('member.manage')||can('sys'));
+  document.querySelector('#tabs [data-v=spon]').hidden=!spons;
   $('addTask').hidden=!canEditT(curTeam||myTeam());$('addBuy').hidden=!can('buy.request');
   const ts=$('teamSel');ts.innerHTML='<option value="">ทุกฝ่าย</option>'+teamList().map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');ts.value=curTeam||'';
   const n=reqs.filter(r=>r.status==='pending'&&r.to===me).length+(can('buy.manage')?buys.filter(b=>b.status==='pending').length:0);$('inboxN').hidden=!n;$('inboxN').textContent=n;
@@ -368,6 +371,102 @@ $('fBuy').addEventListener('submit',async e=>{e.preventDefault();
   await act('buyRequest',{buy},j=>editB?'บันทึกแล้ว':j.mailed?'ส่งคำขอแล้ว แจ้งฝ่ายจัดซื้อ '+j.mailed+' คนทางอีเมล':j.buyers?'ส่งคำขอแล้ว (ส่งเมลไม่สำเร็จ)':'ส่งคำขอแล้ว (ยังไม่มีใครมีสิทธิ์อนุมัติที่ใส่อีเมลไว้)');
 });
 
+/* ---------- sponsors ---------- */
+const SP_CALL=['ยังไม่โทร','โทรอีกรอบ','ไม่รับสาย','รอการตอบกลับ','ติดต่อไปแล้ว','ไม่มีการตอบกลับ'];
+const SP_DEAL=[['','ยังไม่รู้ผล'],['ไม่ชัว','ไม่ชัวร์'],['ตกลง','ตกลง'],['ไม่ตกลง','ไม่ตกลง']];
+const SP_CAT=['เครื่องมือช่าง อะไหล่','เงินสนับสนุน','อาหารสนับสนุน','make up','อื่นๆ'];
+const SP_TIER=['Diamond','Platinum','Gold','Silver','Bronze','Iron'];
+let scat='';
+const dealC=d=>({'ตกลง':'ok','ไม่ชัว':'mb','ไม่ตกลง':'no'})[d]||'';
+const spDue=x=>x.nextFollow&&x.nextFollow<=todayS()&&x.deal!=='ไม่ตกลง';
+function sponRow(x){
+  const ed=can('spon.edit');
+  const sub=[x.company&&x.company!==x.name?x.company:'',x.phone,x.email].filter(Boolean).join(' · ');
+  const give=[x.gives,x.tier,x.got].filter(Boolean).join(' · ');
+  return `<div class="row srow d-${dealC(x.deal)}" data-id="${esc(x.id)}">
+    <span class="s"></span>
+    <span class="ttl" title="${esc(x.name)}">${esc(x.name)}${sub?`<small>${esc(sub)}</small>`:''}</span>
+    <span class="part">${esc(x.kind||'')}${x.ask?`<small>ขอ: ${esc(x.ask)}</small>`:''}</span>
+    <span class="stw"><select class="st" data-a="call" aria-label="สถานะการติดต่อ" ${ed?'':'disabled'}>${SP_CALL.map(k=>`<option ${x.call===k?'selected':''}>${k}</option>`).join('')}</select></span>
+    <span class="stw"><select class="st deal ${dealC(x.deal)}" data-a="deal" aria-label="ผล" ${ed?'':'disabled'}>${SP_DEAL.map(([k,l])=>`<option value="${k}" ${(x.deal||'')===k?'selected':''}>${l}</option>`).join('')}</select></span>
+    <span class="part give" title="${esc(give)}">${esc(give)}${x.note?`<small title="${esc(x.note)}">${esc(x.note)}</small>`:''}</span>
+    <span class="who ${x.caller?'':'none'}">${x.caller?esc(x.caller):'-'}</span>
+    <span class="due ${spDue(x)?'late':''}">${x.nextFollow?'ติดตาม '+esc(thDate(x.nextFollow)):x.lastContact?'คุย '+esc(thDate(x.lastContact)):''}</span>
+    <span class="acts"><button class="mini" data-a="edit">${ed?'แก้ไข':'ดู'}</button></span></div>`;
+}
+function renderSpon(){
+  if(!spons)return;
+  $('addSpon').hidden=!can('spon.edit');$('impSpon').hidden=!can('sys');
+  const cats=[...new Set([...SP_CAT,...spons.map(x=>x.kind).filter(Boolean)])];
+  $('scats').innerHTML=[['','ทุกหมวด'],...cats.map(c=>[c,c])].map(([k,l])=>`<button class="f" data-c="${esc(k)}" aria-pressed="${scat===k}">${esc(l)} <small>${spons.filter(x=>!k||x.kind===k).length}</small></button>`).join('');
+  let L=spons.filter(x=>!scat||x.kind===scat);
+  const ok=L.filter(x=>x.deal==='ตกลง');
+  $('sponSum').innerHTML=`<span><span class="k">ทั้งหมด</span> <strong>${L.length}</strong></span>
+    <span><span class="k">ยังไม่โทร</span> <strong>${L.filter(x=>x.call==='ยังไม่โทร').length}</strong></span>
+    <span><span class="k">รอตอบ/โทรใหม่</span> <strong>${L.filter(x=>['รอการตอบกลับ','โทรอีกรอบ','ไม่รับสาย'].includes(x.call)&&!x.deal).length}</strong></span>
+    <span><span class="k">ตกลงแล้ว</span> <strong>${ok.length}</strong></span>
+    <span><span class="k">ได้รับแล้ว</span> <strong>${ok.filter(x=>x.got==='ได้รับแล้ว').length}</strong></span>
+    <span><span class="k">เงินที่ตกลง</span> <strong>${baht(ok.reduce((a,x)=>a+(Number(x.value)||0),0))}</strong></span>
+    <span class="${L.filter(spDue).length?'hot':''}"><span class="k">ถึงวันติดตาม</span> <strong>${L.filter(spDue).length}</strong></span>`;
+  const myNick=nick(me);
+  if(sfilter==='todo')L=L.filter(x=>x.call==='ยังไม่โทร');
+  else if(sfilter==='wait')L=L.filter(x=>['รอการตอบกลับ','โทรอีกรอบ','ไม่รับสาย'].includes(x.call)&&!x.deal);
+  else if(sfilter==='yes')L=L.filter(x=>x.deal==='ตกลง');
+  else if(sfilter==='follow')L=L.filter(spDue);
+  else if(sfilter==='mine')L=L.filter(x=>x.caller&&x.caller.includes(myNick));
+  else if(sfilter==='open')L=L.filter(x=>x.deal!=='ไม่ตกลง');
+  const q=sq.trim().toLowerCase();if(q)L=L.filter(x=>[x.name,x.company,x.ask,x.phone,x.email,x.gives,x.note,x.caller,x.contact].join(' ').toLowerCase().includes(q));
+  const dO={'ตกลง':0,'ไม่ชัว':1,'':2,'ไม่ตกลง':3};
+  L.sort((a,b)=>(spDue(b)-spDue(a))||(dO[a.deal||'']-dO[b.deal||''])||a.name.localeCompare(b.name,'th'));
+  const shown=L.slice(0,sLimit);
+  $('sponList').innerHTML=L.length?'<div class="rows">'+shown.map(sponRow).join('')+'</div>'+(L.length>sLimit?`<button class="btn more" id="sMore">แสดงเพิ่ม (${L.length-sLimit})</button>`:''):'<div class="empty">ไม่มีข้อมูลในตัวกรองนี้</div>';
+}
+let sLimit=80;
+$('scats').addEventListener('click',e=>{const b=e.target.closest('.f');if(!b)return;scat=b.dataset.c;sLimit=80;renderSpon()});
+$('sfilters').addEventListener('click',e=>{const b=e.target.closest('.f');if(!b)return;sfilter=b.dataset.f;sLimit=80;
+  document.querySelectorAll('#sfilters .f').forEach(x=>x.setAttribute('aria-pressed',x===b));renderSpon()});
+$('sSearch').addEventListener('input',e=>{sq=e.target.value;renderSpon()});
+$('sponList').addEventListener('change',async e=>{const s=e.target.closest('select[data-a]');if(!s)return;const id=s.closest('.row').dataset.id,x=spons.find(y=>y.id===id),k=s.dataset.a;
+  if((x[k]||'')===s.value)return;x[k]=s.value;renderSpon();await act('setSponsor',{id,[k]:s.value},x.name+': '+(s.value||'ยังไม่รู้ผล'))});
+$('sponList').addEventListener('click',e=>{if(e.target.id==='sMore'){sLimit+=200;renderSpon();return}const b=e.target.closest('button[data-a=edit]');if(b)openSpon(b.closest('.row').dataset.id)});
+const SF=['name','company','kind','ask','phone','email','line','address','contact','call','deal','gives','value','got','tier','benefits','docs','caller','lastContact','nextFollow','note'];
+function openSpon(id){
+  editS=id;const x=id?spons.find(y=>y.id===id):{call:'ยังไม่โทร',deal:'',kind:scat||SP_CAT[0],caller:nick(me)};const ed=can('spon.edit');
+  $('sHead').textContent=id?(ed?'แก้ไข ':'')+x.name:'เพิ่มสปอนเซอร์';
+  opts($('s_call'),SP_CALL.map(k=>[k,k]),x.call||SP_CALL[0]);opts($('s_deal'),SP_DEAL,x.deal||'');
+  $('kindList').innerHTML=[...new Set([...SP_CAT,...spons.map(y=>y.kind).filter(Boolean)])].map(k=>`<option value="${esc(k)}">`).join('');
+  $('tierList').innerHTML=SP_TIER.map(k=>`<option value="${esc(k)}">`).join('');
+  $('callerList').innerHTML=memList().map(([,m])=>`<option value="${esc(m.nick)}">`).join('');
+  SF.filter(k=>k!=='call'&&k!=='deal').forEach(k=>$('s_'+k).value=x[k]==null?'':(k==='value'&&!Number(x[k])?'':x[k]));
+  $('sDocsLink').hidden=!/^https?:\/\//.test(x.docs||'');$('sDocsLink').href=x.docs||'#';
+  $('fSpon').querySelectorAll('input,select,textarea').forEach(el=>el.disabled=!ed);
+  $('sSave').hidden=!ed;$('sDel').hidden=!id||!ed;$('sDel').textContent='ลบ';delete $('sDel').dataset.sure;
+  $('sMeta').textContent=x.updated?'แก้ล่าสุด '+new Date(Number(x.updated)).toLocaleDateString('th-TH')+(x.updatedBy?' โดย '+nick(x.updatedBy):''):'';
+  $('dSpon').showModal();
+}
+$('addSpon').onclick=()=>openSpon(null);
+$('fSpon').addEventListener('submit',async e=>{e.preventDefault();const sp={id:editS||''};SF.forEach(k=>sp[k]=$('s_'+k).value);
+  if(!sp.name.trim())return;$('dSpon').close();await act('saveSponsor',{sponsor:sp},editS?'บันทึกแล้ว':'เพิ่ม '+sp.name+' แล้ว')});
+$('sDel').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อลบจริง';return}$('dSpon').close();await act('deleteSponsor',{id:editS},'ลบแล้ว')};
+const SCOLS=[['name','ชื่อ'],['company','รายชื่อบริษัท'],['kind','หมวด'],['ask','สินค้า/ของที่ขอ'],['phone','เบอร์โทร'],['email','อีเมล'],['line','Line'],['address','ที่อยู่'],['contact','การติดต่อ'],['call','สถานะคำขอ'],['deal','สปอนหรือไม่'],['gives','ให้อะไร'],['value','มูลค่า'],['got','ได้รับหรือยัง'],['tier','ระดับ'],['benefits','มอบของ'],['docs','เอกสาร'],['caller','คนติดต่อ'],['lastContact','คุยล่าสุด'],['nextFollow','นัดติดตาม'],['note','หมายเหตุ']];
+$('expSpon').onclick=()=>{const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const L=spons.filter(x=>!scat||x.kind===scat);
+  const csv='\ufeff'+SCOLS.map(c=>cell(c[1])).join(',')+'\n'+L.map(x=>SCOLS.map(([k])=>cell(x[k])).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='EVR-sponsors'+(scat?'-'+scat:'')+'.csv';a.click()};
+$('impSpon').onclick=()=>$('impFile').click();
+$('impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const rows=parseCSV(await f.text());if(rows.length<2)return toast('ไฟล์ว่าง');
+  const head=rows[0].map(h=>h.trim().toLowerCase());
+  const idx={};SCOLS.forEach(([k,l])=>{const i=head.findIndex(h=>h===l.toLowerCase()||h===k.toLowerCase());if(i>=0)idx[k]=i});
+  if(idx.name==null)idx.name=0;
+  const list=rows.slice(1).filter(r=>r.some(c=>c.trim())).map(r=>{const o={};Object.entries(idx).forEach(([k,i])=>o[k]=r[i]||'');o.value=String(o.value||'').replace(/[^0-9.]/g,'');return o});
+  if(!await confirmBox('นำเข้าข้อมูลสปอนเซอร์',`พบ ${list.length} รายการ<br><small style="color:var(--mute)">คอลัมน์ที่จับคู่ได้: ${Object.keys(idx).join(', ')}</small>`,'นำเข้า'))return;
+  await act('importSponsors',{list},j=>'นำเข้า '+j.n+' รายการแล้ว')};
+function parseCSV(t){const out=[];let row=[],c='',q=false;t=t.replace(/^\ufeff/,'');
+  for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+    else if(ch==='"')q=true;else if(ch===','){row.push(c);c=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(c);out.push(row);row=[];c=''}else c+=ch}
+  if(c||row.length){row.push(c);out.push(row)}return out}
+
 /* ---------- my profile ---------- */
 $('meTag').onclick=()=>{const m=members[me]||{};$('meHead').textContent=(m.nick||'')+(teams[m.team]?' · '+teams[m.team].name:'');$('meEmail').value=m.email||'';$('mePhone').value=m.phone||'';$('meLine').value=m.line||'';$('meOld').value='';$('meNew').value='';$('dMe').showModal()};
 $('fMe').addEventListener('submit',async e=>{e.preventDefault();const m=members[me]||{};
@@ -432,14 +531,14 @@ $('mDel').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.datase
 
 /* ---------- views ---------- */
 $('teamSel').addEventListener('change',e=>{curTeam=e.target.value;try{localStorage.setItem('evr-team',curTeam)}catch(_){}render()});
-function setView(v){if(v==='admin'&&!(can('member.manage')||can('sys')))v='tasks';view=v;
+function setView(v){if((v==='admin'&&!(can('member.manage')||can('sys')))||(v==='spon'&&!spons))v='tasks';view=v;
   document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));
   VIEWS.forEach(k=>$('v-'+k).hidden=k!==v);
   if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);render()}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.includes(h)&&h!==view)setView(h)});
 function render(){if(!me)return;renderHead();renderStrip();
-  if(view==='tasks')renderTasks();if(view==='plan')renderPlan();if(view==='days')renderDays();if(view==='buy')renderBuy();if(view==='team')renderTeam();if(view==='admin')renderAdmin();
+  if(view==='tasks')renderTasks();if(view==='plan')renderPlan();if(view==='days')renderDays();if(view==='buy')renderBuy();if(view==='spon')renderSpon();if(view==='team')renderTeam();if(view==='admin')renderAdmin();
   showNextReq()}
 
 /* ---------- install (PWA) ---------- */
