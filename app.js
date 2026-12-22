@@ -59,17 +59,17 @@ async function call(action,payload={},ms=30000){
   if(!API)throw new Error('ยังไม่ได้ใส่ลิงก์หลังบ้านใน config.js');
   const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);let txt;
   try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token,...payload}),signal:ac.signal});txt=await r.text()}
-  catch(e){throw new Error(e.name==='AbortError'?'เน็ตช้า ลองใหม่อีกครั้ง':'เชื่อมต่อไม่ได้ เช็กอินเทอร์เน็ต')}
+  catch(e){const x=new Error(e.name==='AbortError'?'เน็ตช้า ลองใหม่อีกครั้ง':'เชื่อมต่อไม่ได้ เช็กอินเทอร์เน็ต');x.net=true;throw x}
   finally{clearTimeout(tm)}
   let j;
   try{j=JSON.parse(txt)}catch(_){throw new Error('หลังบ้านยังไม่พร้อม: เช็กว่า Deploy เป็น Web app, Who has access = Anyone และกด New version แล้ว')}
   if(j.error==='auth'){logoutLocal();throw new Error('กรุณาล็อกอินใหม่')}
-  if(j.error)throw new Error(j.error==='wrong'?'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูก':j.error);
+  if(j.error){const x=new Error(j.error==='wrong'?'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูก':j.error);if(j.retry)x.net=true;throw x}
   return j;
 }
 /* เขียน: หน้าจอเปลี่ยนทันที บันทึกเบื้องหลัง ข้อมูลล่าสุดกลับมาในคำตอบเดียว */
 let pending=0,wseq=0,sv='',fails=0,pollT=null;
-function net(){const n=$('net');if(!n)return;n.className='net '+(!navigator.onLine||fails>1?'off':pending?'busy':'');n.title=!navigator.onLine||fails>1?'ออฟไลน์ กำลังลองใหม่':pending?'กำลังบันทึก…':'อัปเดตล่าสุดแล้ว'}
+function net(){const n=$('net');if(!n)return;const q=(typeof outbox!=='undefined'&&outbox.length)||0;n.className='net '+(!navigator.onLine||fails>1?'off':pending||q?'busy':'');n.title=!navigator.onLine||fails>1?'ออฟไลน์ กำลังลองใหม่'+(q?' (รอส่ง '+q+' รายการ)':''):q?'รอส่ง '+q+' รายการ':pending?'กำลังบันทึก…':'อัปเดตล่าสุดแล้ว'}
 /* เปลี่ยนข้อมูลบนเครื่องก่อน ให้จอเปลี่ยนทันที (ถ้าหลังบ้านปฏิเสธ จะดึงข้อมูลจริงกลับมาเอง) */
 let tmpN=0;
 function optimistic(a,p){
@@ -94,13 +94,35 @@ function optimistic(a,p){
   }
   return true;
 }
+/* เน็ตหลุด/Google ยุ่ง: ไม่ทิ้งงานที่กด เก็บไว้ในเครื่องแล้วส่งให้เองจนสำเร็จ (ส่งซ้ำก็ไม่เกิดซ้ำ เพราะมีรหัสคำขอ) */
+let outbox=[],flushing=false,obFails=0;
+try{outbox=JSON.parse(localStorage.getItem('evr-outbox')||'[]')}catch(_){outbox=[]}
+const saveOutbox=()=>{try{localStorage.setItem('evr-outbox',JSON.stringify(outbox))}catch(_){}};
+const newOid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,9);
+function kickOutbox(d){clearTimeout(kickOutbox.t);kickOutbox.t=setTimeout(flushOutbox,d||0)}
+async function flushOutbox(){
+  if(flushing||!outbox.length||!token)return;flushing=true;net();
+  try{
+    while(outbox.length){const it=outbox[0];
+      try{const j=await call(it.action,{...it.payload,oid:it.oid,sv:spons?sv:''},45000);outbox.shift();saveOutbox();fails=0;
+        if(!outbox.length&&j.s&&!pending){wseq++;apply(j.s)}}
+      catch(e){if(e.net){obFails++;kickOutbox(Math.min(60000,3000*2**Math.min(obFails,4)));return}
+        outbox.shift();saveOutbox();toast('บันทึกไม่สำเร็จ: '+(e.message||''))}
+    }
+    obFails=0;toast('ส่งข้อมูลที่ค้างไว้ครบแล้ว ✓');sync(true);
+  }finally{flushing=false;net()}
+}
 async function act(action,payload,ok){
+  const oid=newOid();
   pending++;wseq++;net();
   try{if(optimistic(action,payload||{}))render()}catch(_){}
   if(typeof ok==='string'){toast(ok);ok=null}
-  try{const j=await call(action,{...payload,sv:spons?sv:''},45000);fails=0;if(ok)toast(typeof ok==='function'?ok(j):ok);
-    pending--;wseq++;if(j.s&&!pending)apply(j.s);else if(!pending)sync(true);return j}
-  catch(e){pending--;wseq++;toast(e.message||'บันทึกไม่สำเร็จ');if(token)sync(true);return null}
+  if(outbox.length){pending--;outbox.push({action,payload,oid});saveOutbox();kickOutbox();net();return {queued:true,assigned:true}}
+  try{const j=await call(action,{...payload,oid,sv:spons?sv:''},45000);fails=0;if(ok)toast(typeof ok==='function'?ok(j):ok);
+    pending--;wseq++;if(j.s&&!pending&&!outbox.length)apply(j.s);else if(!pending&&!outbox.length)sync(true);return j}
+  catch(e){pending--;wseq++;
+    if(e.net&&token){outbox.push({action,payload,oid});saveOutbox();toast('เน็ตไม่เสถียร เก็บไว้ส่งให้อัตโนมัติ ✓');kickOutbox(2000);return {queued:true,assigned:true}}
+    toast(e.message||'บันทึกไม่สำเร็จ');if(token)sync(true);return null}
   finally{net()}
 }
 function apply(j){
@@ -120,20 +142,22 @@ function loadSnap(){try{const j=JSON.parse(localStorage.getItem(SNAP)||'null');i
 let syncing=false,again=false,lastOk=0;
 async function sync(force){
   if(!token)return;if(syncing){if(force)again=true;return}
-  if(pending&&!force)return;
+  if((pending||outbox.length)&&!force)return;
   syncing=true;const seq=wseq;
   try{
     const j=await call('sync',{since:force?'':ver,sv:spons?sv:''},20000);
     lastOk=Date.now();fails=0;$('gate').hidden=true;
-    if(seq===wseq&&!pending)apply(j);else again=true;
+    if(seq===wseq&&!pending&&!outbox.length)apply(j);else if(!outbox.length)again=true;
   }catch(e){fails++;if(token&&Date.now()-lastOk>45000&&!me){$('gate').hidden=false;$('gate').textContent='เชื่อมต่อไม่ได้ กำลังลองใหม่… ('+(e.message||'')+')'}}
   finally{syncing=false;net();if(again){again=false;setTimeout(()=>sync(true),50)}}
 }
-function schedule(){clearTimeout(pollT);const d=fails?Math.min(60000,POLL*2**Math.min(fails,3)):POLL;
+/* ดึงข้อมูลถี่เมื่อมีคนใช้งานอยู่ ห่างลงเมื่อวางเครื่องไว้ (ประหยัดโควตา Google ไม่ให้ล่ม) */
+let lastUse=Date.now();['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{const idle=Date.now()-lastUse>120000;lastUse=Date.now();if(idle)sync()},{passive:true,capture:true}));
+function schedule(){clearTimeout(pollT);const d=(fails?Math.min(60000,POLL*2**Math.min(fails,3)):Date.now()-lastUse<120000?POLL:20000)+Math.random()*1000;
   pollT=setTimeout(async()=>{if(document.visibilityState==='visible'&&navigator.onLine)await sync();schedule()},d)}
 schedule();
 let hiddenAt=0;
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){sync();if(hiddenAt&&Date.now()-hiddenAt>30000)checkUpdate()}else hiddenAt=Date.now()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(outbox.length)kickOutbox(300);else sync();if(hiddenAt&&Date.now()-hiddenAt>30000)checkUpdate()}else hiddenAt=Date.now()});
 /* มีเวอร์ชันใหม่ขึ้นเว็บ: โหลดใหม่เองตอนกลับมาเปิดแอป (ไม่ต้องบอกใคร) */
 const MYV=(document.querySelector('script[src*="app.js"]')?.getAttribute('src').match(/v=(\d+)/)||[])[1]||'';
 let lastChk=0;
@@ -142,7 +166,7 @@ async function checkUpdate(){if(!MYV||Date.now()-lastChk<30000||pending)return;l
     if(v&&v!==MYV&&!document.querySelector('dialog[open]')&&!(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)))location.reload()}catch(_){}}
 
 addEventListener('focus',()=>sync());
-addEventListener('online',()=>{fails=0;net();sync()});addEventListener('offline',net);
+addEventListener('online',()=>{fails=0;net();kickOutbox(500);sync()});addEventListener('offline',net);
 
 /* ---------- login ---------- */
 function showApp(on){$('loginView').hidden=on;$('appView').hidden=!on}
@@ -155,7 +179,7 @@ $('fLogin').addEventListener('submit',async e=>{e.preventDefault();
     $('lPass').value='';view='tasks';history.replaceState(null,'','#tasks');showApp(true);setView('tasks')}
   catch(err){$('lErr').hidden=false;$('lErr').textContent=err.message}
   finally{$('lGo').disabled=false;$('lGo').textContent='เข้าสู่ระบบ'}});
-function logoutLocal(){pushCheck.done=false;try{caches.delete('evr-auth')}catch(_){}pushSent='';token='';ver='';sv='';me='';msgs=[];news=[];chatPeer=null;newsSeen=0;spons=null;try{localStorage.removeItem('evr-token');localStorage.removeItem(SNAP)}catch(_){}showApp(false)}
+function logoutLocal(){pushCheck.done=false;outbox=[];saveOutbox();try{caches.delete('evr-auth')}catch(_){}pushSent='';token='';ver='';sv='';me='';msgs=[];news=[];chatPeer=null;newsSeen=0;spons=null;try{localStorage.removeItem('evr-token');localStorage.removeItem(SNAP)}catch(_){}showApp(false)}
 
 /* ---------- helpers ---------- */
 function confirmBox(head,html,yes='ยืนยัน'){
@@ -822,5 +846,5 @@ let h0=location.hash.slice(1);
 if(h0.startsWith('invite=')){startInvite(decodeURIComponent(h0.slice(7)))}else{
 if(h0.startsWith('chat=')){chatPeer=decodeURIComponent(h0.slice(5));h0='chat'}
 view=VIEWS.includes(h0)?h0:'tasks';
-if(token){showApp(true);VIEWS.forEach(k=>$('v-'+k).hidden=k!==view);if(loadSnap())setView(view);sync()}else showApp(false);
+if(token){showApp(true);VIEWS.forEach(k=>$('v-'+k).hidden=k!==view);if(loadSnap())setView(view);if(outbox.length)kickOutbox(800);else sync()}else showApp(false);
 }}
