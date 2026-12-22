@@ -79,7 +79,9 @@ function optimistic(a,p){
     case 'assign':if(!t)break;if(!p.to)off();else if(p.to===me){off();t.owner=me}else t.pendingTo=p.to;break;
     case 'handover':if(t)t.pendingTo=p.to;break;
     case 'answer':{const q=reqs.find(x=>x.id===p.rid);if(!q)break;q.status=p.yes?'accepted':'declined';const x=tasks[q.task];if(!x)break;x.pendingTo='';if(p.yes){if(q.kind==='assign'){x.owner=q.to;x.holder=''}else x.holder=q.to}break}
-    case 'saveTask':{const f=p.task||{};if(f.id&&tasks[f.id])Object.assign(tasks[f.id],f);else{const id='…'+(++tmpN);tasks[id]={...f,id,status:'todo',owner:'',holder:'',pendingTo:''}}break}
+    case 'saveTask':{const f=p.task||{};let x;if(f.id&&tasks[f.id])x=Object.assign(tasks[f.id],f);else{const id='…'+(++tmpN);x=tasks[id]={...f,id,status:'todo',owner:'',holder:'',pendingTo:''}}
+      if(p.assign!=null){if(!p.assign){x.owner='';x.holder='';x.pendingTo=''}else if(p.assign===me){x.owner=me;x.holder='';x.pendingTo=''}else x.pendingTo=p.assign}break}
+    case 'saveMember':{const f={...(p.member||{})};if(!f.role)delete f.role;if(f.id&&members[f.id])Object.assign(members[f.id],f,p.password?{hasPass:true}:{});else if(!f.id){const id='tmp'+(++tmpN);members[id]={...f,id,hasPass:!!p.password}}break}
     case 'deleteTask':delete tasks[p.id];break;
     case 'buyRequest':{const f=p.buy||{},o=f.id&&buys.find(x=>x.id===f.id);if(o)Object.assign(o,f);else buys.unshift({...f,id:'tmp'+(++tmpN),by:me,status:'pending',ts:Date.now()});break}
     case 'buySet':{const o=buys.find(x=>x.id===p.id);if(o){o.status=p.status;if(p.note)o.note=p.note;if(p.status!=='cancelled')o.handler=me}break}
@@ -148,7 +150,9 @@ $('fLogin').addEventListener('submit',async e=>{e.preventDefault();
   $('lErr').hidden=true;$('lGo').disabled=true;$('lGo').textContent='กำลังเข้าสู่ระบบ…';
   try{const j=await call('login',{username:$('lUser').value.trim(),password:$('lPass').value});
     token=j.token;try{localStorage.setItem('evr-token',token)}catch(_){}
-    $('lPass').value='';showApp(true);await sync(true);setView(view)}
+    $('lGo').textContent='กำลังโหลดข้อมูล…';
+    if(j.s)apply(j.s);else await sync(true);
+    $('lPass').value='';view='tasks';history.replaceState(null,'','#tasks');showApp(true);setView('tasks')}
   catch(err){$('lErr').hidden=false;$('lErr').textContent=err.message}
   finally{$('lGo').disabled=false;$('lGo').textContent='เข้าสู่ระบบ'}});
 function logoutLocal(){pushCheck.done=false;try{caches.delete('evr-auth')}catch(_){}pushSent='';token='';ver='';sv='';me='';msgs=[];news=[];chatPeer=null;newsSeen=0;spons=null;try{localStorage.removeItem('evr-token');localStorage.removeItem(SNAP)}catch(_){}showApp(false)}
@@ -293,9 +297,11 @@ $('fTask').addEventListener('submit',async e=>{e.preventDefault();
   const task={id:editT||'',team:$('tTeam').value,title:$('tTitle').value.trim(),prio:Number(document.querySelector('input[name=tPrio]:checked')?.value||3),part:$('tPart').value.trim(),helper:$('tHelper').value,due:$('tDue').value,start:$('tStart').value,after:$('tAfter').value,note:$('tNote').value.trim()};
   if(!task.title)return;
   const old=editT?tasks[editT]:null,want=$('tOwner').disabled?(old?(old.pendingTo||old.owner||''):''):$('tOwner').value,cur=old?(old.pendingTo||old.owner||''):'';
+  const asg=want!==cur;
+  if(asg&&want&&want!==me&&!await confirmBox('ยืนยันสั่งงาน',`สั่งงาน ${old?'<b>'+esc(old.id)+'</b> ':''}${esc(task.title)}<br>ให้ <b>${esc(nick(want))}</b>?<br><small style="color:var(--mute)">${esc(nick(want))} ต้องกดรับก่อน งานจึงจะเป็นของเขา</small>`,'สั่งงาน'))return;
   $('dTask').close();
-  const j=await act('saveTask',{task},want!==cur?null:(old?'บันทึกแล้ว':'เพิ่มงานแล้ว'));
-  if(j&&want!==cur)await assignTo(j.id,want);
+  const j=await act('saveTask',asg?{task,assign:want}:{task},asg?(j=>j.assigned&&want&&want!==me?mailMsg(j,want):old?'บันทึกแล้ว':'เพิ่มงานแล้ว'):(old?'บันทึกแล้ว':'เพิ่มงานแล้ว'));
+  if(j&&asg&&!j.assigned)await act('assign',{id:j.id,to:want},j2=>want&&want!==me?mailMsg(j2,want):'บันทึกแล้ว');
 });
 $('tDel').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อลบจริง';return}
   $('dTask').close();await act('deleteTask',{id:editT},'ลบ '+editT+' แล้ว')};
@@ -545,7 +551,7 @@ $('meTag').onclick=()=>{const m=members[me]||{};$('meHead').textContent=(m.nick|
 $('fMe').addEventListener('submit',async e=>{e.preventDefault();const m=members[me]||{};
   const p={member:{...m,id:me,email:$('meEmail').value.trim(),phone:$('mePhone').value.trim(),line:$('meLine').value.trim()}};
   if($('meNew').value){p.password=$('meNew').value;p.oldPassword=$('meOld').value}
-  if(await act('saveMember',p,()=>'บันทึกแล้ว'))$('dMe').close()});
+  $('dMe').close();if(!await act('saveMember',p,()=>'บันทึกแล้ว'))$('dMe').showModal()});
 $('logout').onclick=async()=>{$('dMe').close();try{await call('logout')}catch(_){}logoutLocal()};
 
 /* ---------- admin: members, roles, teams ---------- */
@@ -653,7 +659,7 @@ $('fMem').addEventListener('submit',async e=>{e.preventDefault();
   const p={member:{id:editM||'',nick:$('mNick').value.trim(),username:$('mUser').value.trim(),team:$('mTeam').value,role:$('mRole').disabled?'':$('mRole').value,email:$('mEmail').value.trim(),year:$('mYear').value.trim(),skill:$('mSkill').value.trim(),phone:$('mPhone').value.trim(),line:$('mLine').value.trim()}};
   if($('mPass').value)p.password=$('mPass').value;
   if(editM)keepMem.add(editM);const moved=memTeam&&p.member.team!==memTeam;
-  if(await act('saveMember',p,()=>(moved?'ย้าย '+p.member.nick+' ไปฝ่าย '+teamName(p.member.team)+' แล้ว (ดูได้ที่ฝ่ายนั้น)':'บันทึกแล้ว')+(p.password?' ส่งชื่อผู้ใช้กับรหัสให้ '+p.member.nick+' ได้เลย':'')))$('dMem').close()});
+  $('dMem').close();if(!await act('saveMember',p,()=>(moved?'ย้าย '+p.member.nick+' ไปฝ่าย '+teamName(p.member.team)+' แล้ว (ดูได้ที่ฝ่ายนั้น)':'บันทึกแล้ว')+(p.password?' ส่งชื่อผู้ใช้กับรหัสให้ '+p.member.nick+' ได้เลย':'')))$('dMem').showModal()});
 $('mDel').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อลบจริง';return}
   $('dMem').close();await act('deleteMember',{id:editM},'ลบแล้ว')};
 
@@ -750,7 +756,8 @@ $('fInv').addEventListener('submit',async e=>{e.preventDefault();$('iErr').hidde
   try{const j=await call('acceptInvite',{invite:invTok,username:$('iUser').value.trim(),password:$('iPass').value});
     token=j.token;try{localStorage.setItem('evr-token',token);localStorage.removeItem(SNAP)}catch(_){}
     $('iPass').value=$('iPass2').value='';$('fInv').hidden=true;$('fLogin').hidden=false;$('lUser').value=j.username;
-    history.replaceState(null,'','#tasks');view='tasks';showApp(true);await sync(true);setView('tasks');toast('ตั้งรหัสเรียบร้อย ชื่อผู้ใช้ของคุณคือ '+j.username)}
+    if(j.s)apply(j.s);else await sync(true);
+    history.replaceState(null,'','#tasks');view='tasks';showApp(true);setView('tasks');toast('ตั้งรหัสเรียบร้อย ชื่อผู้ใช้ของคุณคือ '+j.username)}
   catch(err){$('iErr').hidden=false;$('iErr').textContent=err.message}
   finally{$('iGo').disabled=false;$('iGo').textContent='ตั้งรหัสและเข้าแอป'}});
 
