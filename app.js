@@ -12,7 +12,7 @@ const VIEWS=['tasks','plan','days','chat','news','buy','spon','team','admin'];
 const SP_ST=[['lead','รายชื่อ ยังไม่ติดต่อ'],['contacted','ติดต่อแล้ว'],['proposal','ส่งข้อเสนอแล้ว'],['confirmed','ตอบรับแล้ว'],['received','ได้รับแล้ว'],['declined','ปฏิเสธ']];
 const SP_KIND=['เงินสด','สิ่งของ','ส่วนลด','บริการ','สถานที่'];
 const API=window.EVR_API_URL||'';
-const POLL=8000,SNAP='evr-snap:'+API;
+const POLL=6000,SNAP='evr-snap:'+API;
 
 let token='',ver='',me='',perms=[],allPerms=[];
 let lates=[],msgs=[],news=[],chatPeer=null,cq='',newsSeen=0;
@@ -63,8 +63,32 @@ async function call(action,payload={},ms=30000){
 /* เขียน: หน้าจอเปลี่ยนทันที บันทึกเบื้องหลัง ข้อมูลล่าสุดกลับมาในคำตอบเดียว */
 let pending=0,wseq=0,sv='',fails=0,pollT=null;
 function net(){const n=$('net');if(!n)return;n.className='net '+(!navigator.onLine||fails>1?'off':pending?'busy':'');n.title=!navigator.onLine||fails>1?'ออฟไลน์ กำลังลองใหม่':pending?'กำลังบันทึก…':'อัปเดตล่าสุดแล้ว'}
+/* เปลี่ยนข้อมูลบนเครื่องก่อน ให้จอเปลี่ยนทันที (ถ้าหลังบ้านปฏิเสธ จะดึงข้อมูลจริงกลับมาเอง) */
+let tmpN=0;
+function optimistic(a,p){
+  const t=p.id&&tasks[p.id],off=()=>{if(t){t.owner='';t.holder='';t.pendingTo=''}};
+  switch(a){
+    case 'take':off();if(t)t.owner=me;break;
+    case 'assign':if(!t)break;if(!p.to)off();else if(p.to===me){off();t.owner=me}else t.pendingTo=p.to;break;
+    case 'handover':if(t)t.pendingTo=p.to;break;
+    case 'answer':{const q=reqs.find(x=>x.id===p.rid);if(!q)break;q.status=p.yes?'accepted':'declined';const x=tasks[q.task];if(!x)break;x.pendingTo='';if(p.yes){if(q.kind==='assign'){x.owner=q.to;x.holder=''}else x.holder=q.to}break}
+    case 'saveTask':{const f=p.task||{};if(f.id&&tasks[f.id])Object.assign(tasks[f.id],f);else{const id='…'+(++tmpN);tasks[id]={...f,id,status:'todo',owner:'',holder:'',pendingTo:''}}break}
+    case 'deleteTask':delete tasks[p.id];break;
+    case 'buyRequest':{const f=p.buy||{},o=f.id&&buys.find(x=>x.id===f.id);if(o)Object.assign(o,f);else buys.unshift({...f,id:'tmp'+(++tmpN),by:me,status:'pending',ts:Date.now()});break}
+    case 'buySet':{const o=buys.find(x=>x.id===p.id);if(o){o.status=p.status;if(p.note)o.note=p.note;if(p.status!=='cancelled')o.handler=me}break}
+    case 'buyDelete':buys=buys.filter(x=>x.id!==p.id);break;
+    case 'saveSponsor':{if(!spons)break;const f=p.sponsor||{},o=f.id&&spons.find(x=>x.id===f.id);if(o)Object.assign(o,f,{updated:String(Date.now()),updatedBy:me});else spons.unshift({...f,id:'tmp'+(++tmpN),updated:String(Date.now()),updatedBy:me});break}
+    case 'deleteSponsor':if(spons)spons=spons.filter(x=>x.id!==p.id);break;
+    case 'newsPost':news.unshift({id:'tmp'+(++tmpN),by:me,team:p.team,title:p.title,body:p.body,ts:Date.now()});break;
+    case 'deleteMember':delete members[p.id];break;
+    default:return false;
+  }
+  return true;
+}
 async function act(action,payload,ok){
   pending++;wseq++;net();
+  try{if(optimistic(action,payload||{}))render()}catch(_){}
+  if(typeof ok==='string'){toast(ok);ok=null}
   try{const j=await call(action,{...payload,sv:spons?sv:''},45000);fails=0;if(ok)toast(typeof ok==='function'?ok(j):ok);
     pending--;wseq++;if(j.s&&!pending)apply(j.s);else if(!pending)sync(true);return j}
   catch(e){pending--;wseq++;toast(e.message||'บันทึกไม่สำเร็จ');if(token)sync(true);return null}
@@ -506,7 +530,7 @@ $('meTag').onclick=()=>{const m=members[me]||{};$('meHead').textContent=(m.nick|
 $('fMe').addEventListener('submit',async e=>{e.preventDefault();const m=members[me]||{};
   const p={member:{...m,id:me,email:$('meEmail').value.trim(),phone:$('mePhone').value.trim(),line:$('meLine').value.trim()}};
   if($('meNew').value){p.password=$('meNew').value;p.oldPassword=$('meOld').value}
-  if(await act('saveMember',p,'บันทึกแล้ว'))$('dMe').close()});
+  if(await act('saveMember',p,()=>'บันทึกแล้ว'))$('dMe').close()});
 $('logout').onclick=async()=>{$('dMe').close();try{await call('logout')}catch(_){}logoutLocal()};
 
 /* ---------- admin: members, roles, teams ---------- */
@@ -611,7 +635,7 @@ $('fImp').addEventListener('submit',async e=>{e.preventDefault();if(!impRows.len
 $('fMem').addEventListener('submit',async e=>{e.preventDefault();
   const p={member:{id:editM||'',nick:$('mNick').value.trim(),username:$('mUser').value.trim(),team:$('mTeam').value,role:$('mRole').disabled?'':$('mRole').value,email:$('mEmail').value.trim(),year:$('mYear').value.trim(),skill:$('mSkill').value.trim(),phone:$('mPhone').value.trim(),line:$('mLine').value.trim()}};
   if($('mPass').value)p.password=$('mPass').value;
-  if(await act('saveMember',p,'บันทึกแล้ว'+(p.password?' ส่งชื่อผู้ใช้กับรหัสให้ '+p.member.nick+' ได้เลย':'')))$('dMem').close()});
+  if(await act('saveMember',p,()=>'บันทึกแล้ว'+(p.password?' ส่งชื่อผู้ใช้กับรหัสให้ '+p.member.nick+' ได้เลย':'')))$('dMem').close()});
 $('mDel').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อลบจริง';return}
   $('dMem').close();await act('deleteMember',{id:editM},'ลบแล้ว')};
 
