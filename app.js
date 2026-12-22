@@ -15,7 +15,7 @@ const API=window.EVR_API_URL||'';
 const POLL=6000,SNAP='evr-snap:'+API;
 
 let token='',ver='',me='',perms=[],allPerms=[];
-const NEED_BV=29;let bv=0,updErr='',updAsked=false;const keepMem=new Set();let memTeam='';let pushKey='',lates=[],msgs=[],news=[],chatPeer=null,cq='',newsSeen=0;
+const NEED_BV=29;let bv=0;const keepMem=new Set();let memTeam='';let pushKey='',lates=[],msgs=[],news=[],chatPeer=null,cq='',newsSeen=0;
 let members={},tasks={},avail={},reqs=[],buys=[],teams={},roles={},spons=null,sfilter='open',sq='',editS=null;
 let view='tasks',filter='all',bfilter='open',weekOff=0,planOff=0,editT=null,editM=null,handT=null,curReq=null,editB=null,editTeam=null,editRole=null,curTeam=null;
 const seen=new Set();
@@ -110,7 +110,7 @@ function apply(j){
   if(j.spSame&&spons){}else{spons=j.sponsors||null;sv=spons?j.sv||'':''}
   if(curTeam==null||(curTeam&&!teams[curTeam]))curTeam=myTeam();
   tasks={};j.tasks.forEach(t=>tasks[t.id]=t);
-  avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];news=j.news||[];lates=j.late||[];if(j.push)pushKey=j.push;bv=j.bv||0;updErr=j.updErr||'';if(bv&&bv<NEED_BV&&!updAsked){updAsked=true;call('checkUpdate').then(x=>{if(x&&x.updated)setTimeout(()=>sync(true),4000)}).catch(()=>{})}if(j.sheet){$('sheetLink').href=j.sheet;$('sheetLink').hidden=false}
+  avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];news=j.news||[];lates=j.late||[];if(j.push)pushKey=j.push;bv=j.bv||0;if(j.sheet){$('sheetLink').href=j.sheet;$('sheetLink').hidden=false}
   if(!newsSeen){try{newsSeen=Number(localStorage.getItem('evr-newsSeen:'+me))||0}catch(_){}if(!newsSeen){newsSeen=Date.now();try{localStorage.setItem('evr-newsSeen:'+me,newsSeen)}catch(_){}}}
   if(!$('appView').hidden)softRender();
   saveSnap();if(!pushCheck.done){pushCheck.done=true;setTimeout(pushCheck,1500)}
@@ -566,7 +566,7 @@ function renderAdmin(){
     <span class="sub hide">${m.email?esc(m.email):'<span class="wait">ไม่มีอีเมล</span>'}</span>
     <span class="acts">${m.email?`<button class="mini" data-a="inv" title="ส่งอีเมลให้กดเข้าแอปและตั้งรหัส">ส่งลิงก์</button>`:''}<button class="mini" data-a="edit">แก้ไข</button></span></div>`).join('')||'<div class="empty">ไม่มีสมาชิกในฝ่ายนี้</div>';
   const sys=can('sys');$('roleSec').hidden=!sys;$('teamSec').hidden=!sys;$('sysSec').hidden=!sys;
-  $('sysInfo').textContent='หลังบ้านเวอร์ชัน '+(bv||'เก่า (ยังไม่มีระบบอัปเดตเอง)')+(bv&&bv>=NEED_BV?' · ล่าสุดแล้ว ✓':' · มีเวอร์ชันใหม่ '+NEED_BV)+(updErr?' · อัปเดตเองไม่ได้: '+updErr:'');
+  $('sysInfo').textContent=bv>=NEED_BV?'หลังบ้านเป็นเวอร์ชันล่าสุดแล้ว ✓':'หลังบ้านยังเป็นเวอร์ชันเก่า: วางโค้ดใหม่ใน Apps Script > Save > Deploy > Manage deployments > ✏️ > New version';
   if(!sys)return;
   const R=roleList();
   H('roleTable').v='<thead><tr><th></th>'+R.map(r=>`<th><button class="rname" data-r="${esc(r.id)}">${esc(r.name)} ✎</button><small>${memList().filter(([,m])=>m.role===r.id).length} คน</small></th>`).join('')+'</tr></thead><tbody>'+
@@ -612,9 +612,6 @@ function openMem(id){
   $('mDel').hidden=!id||id===me;$('mDel').textContent='ลบสมาชิก';delete $('mDel').dataset.sure;
   $('dMem').showModal();
 }
-$('sysUpd').onclick=async()=>{const b=$('sysUpd');b.disabled=true;b.textContent='กำลังอัปเดต…';
-  try{const j=await call('checkUpdate',{force:true});toast(j.updated?'อัปเดตหลังบ้านเป็น v'+j.to+' แล้ว':j.same?'ล่าสุดแล้ว':j.error?'อัปเดตไม่ได้: '+j.error:'ลองใหม่อีกครั้ง');if(j.updated)setTimeout(()=>sync(true),4000)}
-  catch(e){toast(e.message)}finally{b.disabled=false;b.textContent='อัปเดตหลังบ้านตอนนี้'}};
 $('addMem').onclick=()=>openMem(null);
 /* bulk import members (paste from Excel) */
 let impRows=[];
