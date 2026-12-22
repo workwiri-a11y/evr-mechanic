@@ -45,6 +45,13 @@ const inTeam=team=>!curTeam||team===curTeam;
 const tTag=id=>teams[id]?`<span class="tag" style="--tc:${esc(teams[id].color)}">${esc(teams[id].name)}</span>`:'';
 const baht=n=>Number(n||0).toLocaleString('th-TH')+' ฿';
 
+/* เขียน HTML เฉพาะเมื่อเนื้อหาเปลี่ยนจริง: จอไม่กระพริบ ไม่เด้ง ไม่ปิด dropdown ที่เปิดอยู่ */
+const H=id=>{const el=$(id);return{set v(h){if(el._h!==h){el._h=h;el.innerHTML=h}}}};
+let lastTouch=0;
+['touchstart','touchmove','wheel','scroll'].forEach(ev=>addEventListener(ev,()=>{lastTouch=Date.now()},{passive:true,capture:true}));
+const busy=()=>{const a=document.activeElement;return Date.now()-lastTouch<900||(a&&a.closest&&a.closest('main')&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&a.type!=='button')};
+let needRender=false,rT=null;
+function softRender(){if(busy()){needRender=true;clearTimeout(rT);rT=setTimeout(softRender,400);return}needRender=false;requestAnimationFrame(render)}
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.k);toast.k=setTimeout(()=>t.classList.remove('on'),3000)}
 
 /* ---------- API ---------- */
@@ -103,8 +110,8 @@ function apply(j){
   tasks={};j.tasks.forEach(t=>tasks[t.id]=t);
   avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];news=j.news||[];lates=j.late||[];if(j.push)pushKey=j.push;if(j.sheet){$('sheetLink').href=j.sheet;$('sheetLink').hidden=false}
   if(!newsSeen){try{newsSeen=Number(localStorage.getItem('evr-newsSeen:'+me))||0}catch(_){}if(!newsSeen){newsSeen=Date.now();try{localStorage.setItem('evr-newsSeen:'+me,newsSeen)}catch(_){}}}
-  if(!$('appView').hidden)render();
-  saveSnap();pushCheck();
+  if(!$('appView').hidden)softRender();
+  saveSnap();if(!pushCheck.done){pushCheck.done=true;setTimeout(pushCheck,1500)}
 }
 function saveSnap(){clearTimeout(saveSnap.k);saveSnap.k=setTimeout(()=>{try{localStorage.setItem(SNAP,JSON.stringify({v:ver,sv,me,perms,allPerms,members:Object.values(members),teams:Object.values(teams),roles:Object.values(roles),purchases:buys,sponsors:spons,push:pushKey,tasks:Object.values(tasks),avail,requests:reqs,messages:msgs,news,late:lates}))}catch(_){}},800)}
 function loadSnap(){try{const j=JSON.parse(localStorage.getItem(SNAP)||'null');if(j&&j.members){apply(j);sv=j.sv||'';return true}}catch(_){}return false}
@@ -123,14 +130,15 @@ async function sync(force){
 function schedule(){clearTimeout(pollT);const d=fails?Math.min(60000,POLL*2**Math.min(fails,3)):POLL;
   pollT=setTimeout(async()=>{if(document.visibilityState==='visible'&&navigator.onLine)await sync();schedule()},d)}
 schedule();
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){sync();checkUpdate()}});
+let hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){sync();if(hiddenAt&&Date.now()-hiddenAt>30000)checkUpdate()}else hiddenAt=Date.now()});
 /* มีเวอร์ชันใหม่ขึ้นเว็บ: โหลดใหม่เองตอนกลับมาเปิดแอป (ไม่ต้องบอกใคร) */
 const MYV=(document.querySelector('script[src*="app.js"]')?.getAttribute('src').match(/v=(\d+)/)||[])[1]||'';
 let lastChk=0;
-async function checkUpdate(){if(!MYV||Date.now()-lastChk<60000||pending)return;lastChk=Date.now();
+async function checkUpdate(){if(!MYV||Date.now()-lastChk<30000||pending)return;lastChk=Date.now();
   try{const t=await (await fetch('index.html?chk='+Date.now(),{cache:'no-store'})).text();const v=(t.match(/app\.js\?v=(\d+)/)||[])[1];
     if(v&&v!==MYV&&!document.querySelector('dialog[open]')&&!(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)))location.reload()}catch(_){}}
-setInterval(checkUpdate,10*60000);
+
 addEventListener('focus',()=>sync());
 addEventListener('online',()=>{fails=0;net();sync()});addEventListener('offline',net);
 
@@ -143,7 +151,7 @@ $('fLogin').addEventListener('submit',async e=>{e.preventDefault();
     $('lPass').value='';showApp(true);await sync(true);setView(view)}
   catch(err){$('lErr').hidden=false;$('lErr').textContent=err.message}
   finally{$('lGo').disabled=false;$('lGo').textContent='เข้าสู่ระบบ'}});
-function logoutLocal(){try{caches.delete('evr-auth')}catch(_){}pushSent='';token='';ver='';sv='';me='';msgs=[];news=[];chatPeer=null;newsSeen=0;spons=null;try{localStorage.removeItem('evr-token');localStorage.removeItem(SNAP)}catch(_){}showApp(false)}
+function logoutLocal(){pushCheck.done=false;try{caches.delete('evr-auth')}catch(_){}pushSent='';token='';ver='';sv='';me='';msgs=[];news=[];chatPeer=null;newsSeen=0;spons=null;try{localStorage.removeItem('evr-token');localStorage.removeItem(SNAP)}catch(_){}showApp(false)}
 
 /* ---------- helpers ---------- */
 function confirmBox(head,html,yes='ยืนยัน'){
@@ -156,11 +164,11 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('di
 
 /* ---------- header & strip ---------- */
 function renderHead(){
-  $('meTag').innerHTML=esc(nick(me))+(roles[members[me]?.role]?' <span class="role">'+esc(roles[members[me].role].name)+'</span>':'');
+  H('meTag').v=esc(nick(me))+(roles[members[me]?.role]?' <span class="role">'+esc(roles[members[me].role].name)+'</span>':'');
   $('adminTab').hidden=!(can('member.manage')||can('sys'));
   document.querySelector('#tabs [data-v=spon]').hidden=!spons;
   $('addTask').hidden=!canEditT(curTeam||myTeam());$('addBuy').hidden=!can('buy.request');
-  const ts=$('teamSel');ts.innerHTML='<option value="">ทุกฝ่าย</option>'+teamList().map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');ts.value=curTeam||'';
+  const ts=$('teamSel');H('teamSel').v='<option value="">ทุกฝ่าย</option>'+teamList().map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');ts.value=curTeam||'';
   const cu=msgs.filter(m=>m.to===me&&!m.read).length;$('chatN').hidden=!cu;$('chatN').textContent=cu;
   const nn=view==='news'?0:news.filter(x=>x.ts>newsSeen&&x.by!==me).length;$('newsN').hidden=!nn;$('newsN').textContent=nn;
   $('addNews').hidden=!(can('news.team')||can('news.all'));
@@ -171,7 +179,7 @@ function renderStrip(){
   const inToday=memList().filter(([id,m])=>inTeam(m.team)&&['y','h'].includes(avail[id]?.[td]));
   const late=open.filter(([,t])=>daysLeft(t)<0).length,soon=open.filter(([,t])=>daysLeft(t)===1||daysLeft(t)===0).length;
   const pend=reqs.filter(r=>r.status==='pending').length,mine=open.filter(([,t])=>holder(t)===me).length;
-  $('strip').innerHTML=`<span><span class="k">วันนี้เข้า</span> ${inToday.length?inToday.map(([id])=>`<span class="chip ${avail[id][td]==='h'?'h':''}">${esc(nick(id))}</span>`).join(' '):'<span class="k">-</span>'}</span>
+  H('strip').v=`<span><span class="k">วันนี้เข้า</span> ${inToday.length?inToday.map(([id])=>`<span class="chip ${avail[id][td]==='h'?'h':''}">${esc(nick(id))}</span>`).join(' '):'<span class="k">-</span>'}</span>
    <span><span class="k">ยังไม่เสร็จ</span> <strong>${open.length}</strong></span>
    <span class="${late?'hot':''}"><span class="k">เลยกำหนด</span> <strong>${late}</strong></span>
    <span><span class="k">ส่งพรุ่งนี้/วันนี้</span> <strong>${soon}</strong></span>
@@ -211,7 +219,7 @@ function renderTasks(){
   html+='<div class="rows">'+open.map(([id,t])=>rowHTML(id,t)).join('')+'</div>';
   if(done.length)html+=`<details class="donebox"><summary>เสร็จแล้ว ${done.length} งาน</summary><div class="rows">${done.map(([id,t])=>rowHTML(id,t)).join('')}</div></details>`;
   const keep=$('taskList').querySelector('details')?.open;
-  $('taskList').innerHTML=html;if(keep)$('taskList').querySelector('details')?.setAttribute('open','');
+  H('taskList').v=html;if(keep)$('taskList').querySelector('details')?.setAttribute('open','');
 }
 $('filters').addEventListener('click',e=>{const b=e.target.closest('.f');if(!b)return;filter=b.dataset.f;
   document.querySelectorAll('#filters .f').forEach(x=>x.setAttribute('aria-pressed',x===b));renderTasks()});
@@ -257,7 +265,7 @@ $('rLater').onclick=()=>{$('dReq').close();setTimeout(showNextReq,300)};
 function renderInbox(){
   const L=reqs.filter(r=>r.to===me||r.from===me).slice(0,40);
   const pb=can('buy.manage')?buys.filter(b=>b.status==='pending'):[];
-  $('inbox').innerHTML=(pb.length?`<div class="ib pending"><div><b>คำขอซื้อรออนุมัติ ${pb.length} รายการ</b></div><div style="font-size:13px">${pb.slice(0,5).map(b=>esc(b.item)).join(', ')}</div><div><button class="mini pri" data-a="buys">ไปที่หน้าขอซื้อ</button></div></div>`:'')+L.length?L.map(r=>`<div class="ib ${r.status==='pending'?'pending':''}" data-id="${esc(r.id)}">
+  H('inbox').v=(pb.length?`<div class="ib pending"><div><b>คำขอซื้อรออนุมัติ ${pb.length} รายการ</b></div><div style="font-size:13px">${pb.slice(0,5).map(b=>esc(b.item)).join(', ')}</div><div><button class="mini pri" data-a="buys">ไปที่หน้าขอซื้อ</button></div></div>`:'')+L.length?L.map(r=>`<div class="ib ${r.status==='pending'?'pending':''}" data-id="${esc(r.id)}">
      <div><b>${esc(nick(r.from)||'admin')}</b> → <b>${esc(nick(r.to))}</b> · ${r.kind==='assign'?'สั่งงาน':'ส่งต่องาน'} ${esc(r.task)} <span style="color:var(--mute)">${r.date?esc(thDate(r.date)):''}</span></div>
      <div style="font-size:13px">${esc(tasks[r.task]?.title||'')}</div>
      <div>${r.status==='pending'?(r.to===me?'<button class="mini pri" data-a="open">ดูและตอบรับ</button>':'<span class="wait">รอตอบรับ</span>'):r.status==='accepted'?'<span class="chip">รับแล้ว</span>':'<span class="chip n">ปฏิเสธ</span>'}</div></div>`).join(''):'<div class="empty">ยังไม่มีแจ้งเตือน</div>';
@@ -327,9 +335,9 @@ function renderPlan(){
   });
   if(!order.length)html+='<div class="empty" style="margin-top:8px">ช่วงนี้ยังไม่มีงานที่ลงวันไว้</div>';
   html+='<div class="prow pfoot"><div class="lab">ต้องส่ง</div>'+ds.map((d,i)=>{const n=taskList().filter(([,t])=>t.due===d&&t.status!=='done'&&inTeam(t.team)).length;return `<div class="c ${n>=2?'hot':''}" style="grid-column:${i+2}">${n||''}</div>`}).join('')+'</div>';
-  $('plan').innerHTML=html;
+  H('plan').v=html;
   const nd=taskList().filter(([,t])=>t.status!=='done'&&!t.due&&!t.start&&inTeam(t.team));
-  $('noDateWrap').hidden=!nd.length;$('noDate').innerHTML=nd.map(([id,t])=>rowHTML(id,t)).join('');
+  $('noDateWrap').hidden=!nd.length;H('noDate').v=nd.map(([id,t])=>rowHTML(id,t)).join('');
 }
 $('plan').addEventListener('click',e=>{const b=e.target.closest('.pbar');if(b&&canEditT(tasks[b.dataset.id]?.team))openTask(b.dataset.id)});
 $('pPrev').onclick=()=>{planOff--;renderPlan()};$('pNext').onclick=()=>{planOff++;renderPlan()};$('pNow').onclick=()=>{planOff=0;renderPlan()};
@@ -343,7 +351,7 @@ function renderDays(){
   const body='<tbody>'+ms.map(([id,m])=>{const ok=can('avail.edit_others')||id===me;return '<tr><th class="nm '+(id===me?'mine':'')+'">'+esc(m.nick)+'</th>'+ds.map(d=>{const v=avail[id]?.[ymd(d)]||'';
     return `<td><button class="cell ${v}" data-m="${esc(id)}" data-d="${ymd(d)}" ${ok?'':'disabled'} aria-label="${esc(m.nick)} ${ymd(d)}">${SYM[v]}</button></td>`}).join('')+'</tr>'}).join('')+'</tbody>';
   const foot='<tfoot><tr><td style="text-align:left;color:var(--mute)">คนเข้า</td>'+ds.map(d=>{const k=ymd(d),n=ms.filter(([id])=>['y','h'].includes(avail[id]?.[k])).length;return `<td class="${n<2&&k>=td?'low':''}">${n}</td>`}).join('')+'</tr></tfoot>';
-  $('avTable').innerHTML=head+body+foot;
+  H('avTable').v=head+body+foot;
 }
 $('avTable').addEventListener('click',async e=>{const c=e.target.closest('.cell');if(!c||c.disabled)return;
   const m=c.dataset.m,d=c.dataset.d,nv=CYCLE[avail[m]?.[d]||''];
@@ -363,7 +371,7 @@ function renderTeam(){
     return `<div class="mrow"><span><span class="nm">${esc(m.nick)}</span> <span class="chip h">${esc(roles[m.role]?.name||'')}</span><span class="sub" style="display:block">${esc([m.year,m.skill].filter(Boolean).join(' · '))}</span></span>
       <span class="hide sub">${esc([m.phone,m.line&&('Line '+m.line)].filter(Boolean).join(' · '))}</span>
       <span class="nums"><span>ถือ ${open.length}</span>${stuck?`<span class="bad">ค้าง ${stuck}</span>`:''}${late?`<span class="bad">เลย ${late}</span>`:''}${(()=>{const n=lates.filter(l=>l.member===id).length;return n?`<span class="chip h" title="เคยส่งงานเลยกำหนด">เคยเลย ${n}</span>`:''})()}${pend?`<span class="bad">รอตอบ ${pend}</span>`:''}${v?`<span class="chip ${v==='h'?'h':v==='n'?'n':''}">วันนี้ ${SYM[v]}</span>`:''}</span><span></span></div>`};
-  $('teamList').innerHTML=groups.map(g=>{const L=memList().filter(([,m])=>m.team===g.id);
+  H('teamList').v=groups.map(g=>{const L=memList().filter(([,m])=>m.team===g.id);
     return `<h2 class="gh">${tTag(g.id)} <span class="sub">${L.length} คน</span></h2>`+(L.length?L.map(one).join(''):'<div class="empty">ยังไม่มีสมาชิก</div>')}).join('')+
     (!curTeam&&orphan.length?'<h2 class="gh">ยังไม่มีฝ่าย</h2>'+orphan.map(one).join(''):'');
 }
@@ -393,7 +401,7 @@ function buyRow(b){
 function renderBuy(){
   let L=buys.filter(b=>inTeam(b.team));
   const sum=st=>L.filter(b=>st.includes(b.status)).reduce((a,b)=>a+(Number(b.price)||0)*(Number(b.qty)||1),0);
-  $('buySum').innerHTML=`<span><span class="k">รออนุมัติ</span> <strong>${L.filter(b=>b.status==='pending').length}</strong> (${baht(sum(['pending']))})</span>
+  H('buySum').v=`<span><span class="k">รออนุมัติ</span> <strong>${L.filter(b=>b.status==='pending').length}</strong> (${baht(sum(['pending']))})</span>
     <span><span class="k">อนุมัติแล้ว รอซื้อ</span> <strong>${baht(sum(['approved']))}</strong></span>
     <span><span class="k">ใช้ไปแล้ว (สั่งแล้ว + ได้ของ)</span> <strong>${baht(sum(['ordered','received']))}</strong></span>`;
   if(bfilter==='open')L=L.filter(b=>BUY_OPEN.includes(b.status));
@@ -401,7 +409,7 @@ function renderBuy(){
   if(bfilter==='mine')L=L.filter(b=>b.by===me);
   const o={pending:0,approved:1,ordered:2,received:3,rejected:4,cancelled:5};
   L.sort((a,b)=>(o[a.status]-o[b.status])||(b.ts-a.ts));
-  $('buyList').innerHTML=L.length?'<div class="rows">'+L.map(buyRow).join('')+'</div>':'<div class="empty">ยังไม่มีคำขอซื้อในตัวกรองนี้</div>';
+  H('buyList').v=L.length?'<div class="rows">'+L.map(buyRow).join('')+'</div>':'<div class="empty">ยังไม่มีคำขอซื้อในตัวกรองนี้</div>';
 }
 $('bfilters').addEventListener('click',e=>{const b=e.target.closest('.f');if(!b)return;bfilter=b.dataset.f;
   document.querySelectorAll('#bfilters .f').forEach(x=>x.setAttribute('aria-pressed',x===b));renderBuy()});
@@ -463,10 +471,10 @@ function renderSpon(){
   if(!spons)return;
   $('addSpon').hidden=!can('spon.edit');$('impSpon').hidden=!can('sys');
   const cats=[...new Set([...SP_CAT,...spons.map(x=>x.kind).filter(Boolean)])];
-  $('scats').innerHTML=[['','ทุกหมวด'],...cats.map(c=>[c,c])].map(([k,l])=>`<button class="f" data-c="${esc(k)}" aria-pressed="${scat===k}">${esc(l)} <small>${spons.filter(x=>!k||x.kind===k).length}</small></button>`).join('');
+  H('scats').v=[['','ทุกหมวด'],...cats.map(c=>[c,c])].map(([k,l])=>`<button class="f" data-c="${esc(k)}" aria-pressed="${scat===k}">${esc(l)} <small>${spons.filter(x=>!k||x.kind===k).length}</small></button>`).join('');
   let L=spons.filter(x=>!scat||x.kind===scat);
   const ok=L.filter(x=>x.deal==='ตกลง');
-  $('sponSum').innerHTML=`<span><span class="k">ทั้งหมด</span> <strong>${L.length}</strong></span>
+  H('sponSum').v=`<span><span class="k">ทั้งหมด</span> <strong>${L.length}</strong></span>
     <span><span class="k">ยังไม่โทร</span> <strong>${L.filter(x=>x.call==='ยังไม่โทร').length}</strong></span>
     <span><span class="k">รอตอบ/โทรใหม่</span> <strong>${L.filter(x=>['รอการตอบกลับ','โทรอีกรอบ','ไม่รับสาย'].includes(x.call)&&!x.deal).length}</strong></span>
     <span><span class="k">ตกลงแล้ว</span> <strong>${ok.length}</strong></span>
@@ -484,7 +492,7 @@ function renderSpon(){
   const dO={'ตกลง':0,'ไม่ชัว':1,'':2,'ไม่ตกลง':3};
   L.sort((a,b)=>(spDue(b)-spDue(a))||(dO[a.deal||'']-dO[b.deal||''])||a.name.localeCompare(b.name,'th'));
   const shown=L.slice(0,sLimit);
-  $('sponList').innerHTML=L.length?'<div class="rows">'+shown.map(sponRow).join('')+'</div>'+(L.length>sLimit?`<button class="btn more" id="sMore">แสดงเพิ่ม (${L.length-sLimit})</button>`:''):'<div class="empty">ไม่มีข้อมูลในตัวกรองนี้</div>';
+  H('sponList').v=L.length?'<div class="rows">'+shown.map(sponRow).join('')+'</div>'+(L.length>sLimit?`<button class="btn more" id="sMore">แสดงเพิ่ม (${L.length-sLimit})</button>`:''):'<div class="empty">ไม่มีข้อมูลในตัวกรองนี้</div>';
 }
 let sLimit=80;
 $('scats').addEventListener('click',e=>{const b=e.target.closest('.f');if(!b)return;scat=b.dataset.c;sLimit=80;renderSpon()});
@@ -545,18 +553,18 @@ function renderAdmin(){
   if(!(can('member.manage')||can('sys')))return;
   $('memSec').hidden=!can('member.manage');
   $('impAllTeam').innerHTML='<option value="">ตั้งฝ่ายให้ทุกคน…</option>'+teamList().map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
-  $('memTeams').innerHTML=[['','ทุกฝ่าย'],...teamList().map(t=>[t.id,t.name])].map(([id,n])=>`<button class="f" data-t="${esc(id)}" aria-pressed="${memTeam===id}">${esc(n)} <small>${memList().filter(([,m])=>!id||m.team===id).length}</small></button>`).join('');
-  $('memAdmin').innerHTML=memList().filter(([id,m])=>!memTeam||m.team===memTeam||keepMem.has(id)).map(([id,m])=>`<div class="mrow" data-id="${esc(id)}"><span><span class="nm">${esc(m.nick)}</span> ${tTag(m.team)} <span class="chip h">${esc(roles[m.role]?.name||'-')}</span></span>
+  H('memTeams').v=[['','ทุกฝ่าย'],...teamList().map(t=>[t.id,t.name])].map(([id,n])=>`<button class="f" data-t="${esc(id)}" aria-pressed="${memTeam===id}">${esc(n)} <small>${memList().filter(([,m])=>!id||m.team===id).length}</small></button>`).join('');
+  H('memAdmin').v=memList().filter(([id,m])=>!memTeam||m.team===memTeam||keepMem.has(id)).map(([id,m])=>`<div class="mrow" data-id="${esc(id)}"><span><span class="nm">${esc(m.nick)}</span> ${tTag(m.team)} <span class="chip h">${esc(roles[m.role]?.name||'-')}</span></span>
     <span class="sub">ชื่อผู้ใช้: <b>${m.username?esc(m.username):'<span class="wait">ยังไม่ตั้ง</span>'}</b>${m.hasPass?'':' · <span class="wait">ยังไม่มีรหัส</span>'}</span>
     <span class="sub hide">${m.email?esc(m.email):'<span class="wait">ไม่มีอีเมล</span>'}</span>
     <span class="acts">${m.email?`<button class="mini" data-a="inv" title="ส่งอีเมลให้กดเข้าแอปและตั้งรหัส">ส่งลิงก์</button>`:''}<button class="mini" data-a="edit">แก้ไข</button></span></div>`).join('')||'<div class="empty">ไม่มีสมาชิกในฝ่ายนี้</div>';
   const sys=can('sys');$('roleSec').hidden=!sys;$('teamSec').hidden=!sys;
   if(!sys)return;
   const R=roleList();
-  $('roleTable').innerHTML='<thead><tr><th></th>'+R.map(r=>`<th><button class="rname" data-r="${esc(r.id)}">${esc(r.name)} ✎</button><small>${memList().filter(([,m])=>m.role===r.id).length} คน</small></th>`).join('')+'</tr></thead><tbody>'+
+  H('roleTable').v='<thead><tr><th></th>'+R.map(r=>`<th><button class="rname" data-r="${esc(r.id)}">${esc(r.name)} ✎</button><small>${memList().filter(([,m])=>m.role===r.id).length} คน</small></th>`).join('')+'</tr></thead><tbody>'+
     allPerms.filter(p=>p!=='sys').map(p=>'<tr><th class="pl">'+esc(PERM_L[p]||p)+'</th>'+R.map(r=>{const full=r.perms.includes('sys');
       return `<td><input type="checkbox" data-r="${esc(r.id)}" data-p="${esc(p)}" ${full||r.perms.includes(p)?'checked':''} ${full?'disabled':''} aria-label="${esc(r.name)}: ${esc(PERM_L[p]||p)}"></td>`}).join('')+'</tr>').join('')+'</tbody>';
-  $('teamAdmin').innerHTML=teamList().map(t=>`<div class="mrow" data-id="${esc(t.id)}"><span>${tTag(t.id)}</span><span class="sub">${memList().filter(([,m])=>m.team===t.id).length} คน · ${Object.values(tasks).filter(x=>x.team===t.id&&x.status!=='done').length} งานค้าง</span><span></span><span class="acts"><button class="mini" data-a="edit">แก้ไข</button></span></div>`).join('');
+  H('teamAdmin').v=teamList().map(t=>`<div class="mrow" data-id="${esc(t.id)}"><span>${tTag(t.id)}</span><span class="sub">${memList().filter(([,m])=>m.team===t.id).length} คน · ${Object.values(tasks).filter(x=>x.team===t.id&&x.status!=='done').length} งานค้าง</span><span></span><span class="acts"><button class="mini" data-a="edit">แก้ไข</button></span></div>`).join('');
 }
 $('roleTable').addEventListener('change',async e=>{const c=e.target.closest('input[data-p]');if(!c)return;
   const r=roles[c.dataset.r],ps=new Set(r.perms);c.checked?ps.add(c.dataset.p):ps.delete(c.dataset.p);r.perms=[...ps];
@@ -665,11 +673,11 @@ function render(){if(!me)return;renderHead();renderStrip();
 const lateDays=l=>Math.max(1,Math.round((parse(l.doneAt||todayS())-parse(l.due))/864e5));
 function renderLate(){
   const L=lates.filter(l=>inTeam(l.team));
-  if(!L.length){$('lateBox').innerHTML='';return}
+  if(!L.length){H('lateBox').v='';return}
   const by={};L.forEach(l=>{const k=l.member||'';(by[k]=by[k]||{n:0,open:0,days:0});by[k].n++;by[k].days+=lateDays(l);if(!l.doneAt)by[k].open++});
   const sum=Object.entries(by).sort((a,b)=>b[1].n-a[1].n||b[1].days-a[1].days).map(([id,x])=>`<span class="lp ${x.open?'o':''}"><b>${esc(id?nick(id):'ยังไม่มีคนรับ')}</b> ${x.n} งาน · รวม ${x.days} วัน</span>`).join('');
   const rows=L.map(l=>`<div class="lr ${l.doneAt?'':'o'}"><span class="bar2"></span><b>${esc(l.task)}</b><span class="tt">${esc(l.title)}</span><span>${esc(l.member?nick(l.member):'ยังไม่มีคนรับ')}</span>${tTag(l.team)}<span class="sub">กำหนด ${esc(thDate(l.due))}${l.doneAt?' · เสร็จ '+esc(thDate(l.doneAt)):''}</span><b class="ld">${lateDays(l)} วัน</b></div>`).join('');
-  $('lateBox').innerHTML=`<h2 class="gh">งานเลยกำหนด <span class="sub">แดง = ยังไม่เสร็จ · เหลือง = เสร็จช้า</span></h2><div class="lsum">${sum}</div><details class="ldet"><summary>ดูทั้งหมด ${L.length} รายการ</summary>${rows}</details>`;
+  H('lateBox').v=`<h2 class="gh">งานเลยกำหนด <span class="sub">แดง = ยังไม่เสร็จ · เหลือง = เสร็จช้า</span></h2><div class="lsum">${sum}</div><details class="ldet"><summary>ดูทั้งหมด ${L.length} รายการ</summary>${rows}</details>`;
 }
 
 /* ---------- แชท ---------- */
@@ -680,12 +688,12 @@ function renderChat(){
   const q=cq.trim().toLowerCase();
   const L=memList().filter(([id,m])=>id!==me&&(!q||(m.nick||'').toLowerCase().includes(q))).sort((a,b)=>((last[b[0]]?.ts||0)-(last[a[0]]?.ts||0))||0);
   const html=L.map(([id,m])=>`<button class="cp" data-id="${esc(id)}" aria-current="${id===chatPeer}"><span class="nm">${esc(m.nick)} ${tTag(m.team)}</span>${unread[id]?`<span class="bd">${unread[id]}</span>`:'<span></span>'}<span class="last">${last[id]?esc((last[id].from===me?'คุณ: ':'')+last[id].text):'&nbsp;'}</span></button>`).join('')||'<div class="empty">ไม่พบชื่อ</div>';
-  if($('cList').innerHTML!==html)$('cList').innerHTML=html;
+  if($('cList').innerHTML!==html)H('cList').v=html;
   $('chatBox').classList.toggle('open',!!chatPeer);
   const p=members[chatPeer];
   $('cText').disabled=$('cGo').disabled=!p;
-  if(!p){$('cName').textContent='เลือกคนที่จะคุยด้วย';$('cTeam').innerHTML='';return}
-  $('cName').textContent=p.nick;$('cTeam').innerHTML=tTag(p.team);
+  if(!p){$('cName').textContent='เลือกคนที่จะคุยด้วย';H('cTeam').v='';return}
+  $('cName').textContent=p.nick;H('cTeam').v=tTag(p.team);
   const box=$('cMsgs'),atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<60||box.dataset.peer!==chatPeer;
   let day='';
   const mh=msgs.filter(m=>(m.from===me&&m.to===chatPeer)||(m.from===chatPeer&&m.to===me)).map(m=>{const d=new Date(m.ts).toLocaleDateString('th-TH',{day:'numeric',month:'short'});
@@ -713,7 +721,7 @@ $('fChat').addEventListener('submit',async e=>{e.preventDefault();const text=$('
 function renderNews(){
   const top=news.reduce((a,x)=>Math.max(a,x.ts),0),seenBefore=newsSeen;
   if(top>newsSeen){newsSeen=top;try{localStorage.setItem('evr-newsSeen:'+me,newsSeen)}catch(_){}}
-  $('newsList').innerHTML=news.length?news.map(x=>`<div class="news${x.ts>seenBefore&&x.by!==me?' new':''}" data-id="${esc(x.id)}" style="--tc:${x.team&&teams[x.team]?esc(teams[x.team].color):'var(--red)'}"><span class="bar2"></span>
+  H('newsList').v=news.length?news.map(x=>`<div class="news${x.ts>seenBefore&&x.by!==me?' new':''}" data-id="${esc(x.id)}" style="--tc:${x.team&&teams[x.team]?esc(teams[x.team].color):'var(--red)'}"><span class="bar2"></span>
     <span class="nt">${esc(x.title)}</span><span>${x.by===me||can('sys')?'<button class="mini del" data-a="del">ลบ</button>':''}</span>
     ${x.body?`<div class="nb">${esc(x.body)}</div>`:''}<div class="nm2">${x.team?tTag(x.team):'<span class="tag" style="--tc:var(--red)">ทุกคน</span>'} · ${esc(nick(x.by))} · ${new Date(x.ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div>`).join(''):'<div class="empty">ยังไม่มีประกาศ</div>';
   renderHead();

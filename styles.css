@@ -250,3 +250,4 @@ nav .bd{background:var(--yel);color:#1b1212;border-radius:999px;padding:0 6px;fo
 .pushbar span{flex:1}.pushbar .btn{min-height:38px;padding:6px 14px}
 #memSec h2{flex-wrap:wrap;row-gap:6px}
 @media (max-width:700px){#memSec h2{font-size:17px}#memSec h2 .mini,#memSec h2 .add{font-size:13px}#memSec h2>.mini:first-of-type,#sheetLink{margin-left:0!important}}
+#sponList .row,#taskList .row,#buyList .row,#memAdmin .mrow{content-visibility:auto;contain-intrinsic-size:auto 46px}
