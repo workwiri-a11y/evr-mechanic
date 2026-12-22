@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="EVR">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=22">
+<link rel="stylesheet" href="styles.css?v=23">
 </head>
 <body>
 <div class="login" id="loginView" hidden>
@@ -257,7 +257,9 @@
     <label>รหัสผ่านเดิม <small>ถ้าจะเปลี่ยนรหัส</small><input id="meOld" type="password" autocomplete="current-password"></label>
     <label>รหัสผ่านใหม่<input id="meNew" type="password" autocomplete="new-password"></label>
   </div>
+  <p class="legend" id="pushStat"></p>
   <div class="dfoot">
+    <button type="button" class="btn" id="pushTest">🔔 ทดสอบแจ้งเตือน</button>
     <button type="button" class="btn danger" id="logout">ออกจากระบบ</button>
     <button type="button" class="btn" data-close>ปิด</button>
     <button type="submit" class="btn pri">บันทึก</button>
@@ -400,7 +402,7 @@
 </form></dialog>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="config.js?v=22"></script>
-<script src="app.js?v=22"></script>
+<script src="config.js?v=23"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>

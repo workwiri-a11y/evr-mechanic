@@ -526,7 +526,7 @@ function parseCSV(t){const out=[];let row=[],c='',q=false;t=t.replace(/^\ufeff/,
   if(c||row.length){row.push(c);out.push(row)}return out}
 
 /* ---------- my profile ---------- */
-$('meTag').onclick=()=>{const m=members[me]||{};$('meHead').textContent=(m.nick||'')+(teams[m.team]?' · '+teams[m.team].name:'');$('meEmail').value=m.email||'';$('mePhone').value=m.phone||'';$('meLine').value=m.line||'';$('meOld').value='';$('meNew').value='';$('dMe').showModal()};
+$('meTag').onclick=()=>{const m=members[me]||{};$('meHead').textContent=(m.nick||'')+(teams[m.team]?' · '+teams[m.team].name:'');$('meEmail').value=m.email||'';$('mePhone').value=m.phone||'';$('meLine').value=m.line||'';$('meOld').value='';$('meNew').value='';pushStatus();$('dMe').showModal()};
 $('fMe').addEventListener('submit',async e=>{e.preventDefault();const m=members[me]||{};
   const p={member:{...m,id:me,email:$('meEmail').value.trim(),phone:$('mePhone').value.trim(),line:$('meLine').value.trim()}};
   if($('meNew').value){p.password=$('meNew').value;p.oldPassword=$('meOld').value}
@@ -749,7 +749,7 @@ async function subscribe(test){
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(pushKey)});
   try{localStorage.setItem('evr-pushKey',pushKey)}catch(_){}
   const k=me+'|'+sub.endpoint;if(pushSent===k&&!test)return;pushSent=k;
-  await call('pushSub',{endpoint:sub.endpoint,test:!!test});
+  return await call('pushSub',{endpoint:sub.endpoint,test:!!test});
 }
 function pushCheck(){
   saveAuth();
@@ -767,6 +767,15 @@ $('pushOn').onclick=async()=>{
     if(p==='granted'){await subscribe(true);toast('เปิดแจ้งเตือนแล้ว ✓');$('pushBar').hidden=true}
     else{toast('ยังไม่ได้อนุญาต เปิดได้ที่ตั้งค่าเบราว์เซอร์ > การแจ้งเตือน');$('pushBar').hidden=true}}
   catch(e){toast('เปิดแจ้งเตือนไม่สำเร็จ: '+(e.message||e))}};
+function pushStatus(){const el=$('pushStat');
+  el.textContent='แจ้งเตือนในเครื่องนี้: '+(!pushKey?'หลังบ้านยังไม่ใช่เวอร์ชันใหม่ (ต้องวางโค้ดใหม่)':!pushOK()?(isIOS&&!standalone?'iPhone ต้องเพิ่มแอปไปหน้าจอโฮมก่อน แล้วเปิดจากไอคอน':'เบราว์เซอร์นี้ไม่รองรับ'):Notification.permission==='granted'?'อนุญาตแล้ว':Notification.permission==='denied'?'ถูกปิดไว้ (เปิดได้ที่ตั้งค่าเบราว์เซอร์ > การแจ้งเตือน)':'ยังไม่ได้อนุญาต')}
+$('pushTest').onclick=async()=>{const el=$('pushStat');
+  if(!pushKey||!pushOK()){pushStatus();return}
+  try{if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted'){pushStatus();return}
+    el.textContent='กำลังส่งแจ้งเตือนทดสอบ…';pushSent='';
+    const j=await subscribe(true),p=j&&j.push;
+    el.textContent=!p?'ส่งแล้ว ถ้าไม่เด้งภายใน 10 วินาที ให้วางโค้ดหลังบ้านใหม่':p.err?'หลังบ้านส่งไม่ได้: '+p.err+' (ให้กด Run setup แล้วกดอนุญาต)':!p.subs?'ไม่พบเครื่องที่ลงทะเบียน ลองใหม่อีกครั้ง':'ส่งไปแล้ว '+p.subs+' เครื่อง ('+p.codes.join(', ')+') ถ้าไม่เด้ง ให้เช็กว่าเปิดแจ้งเตือนของเบราว์เซอร์/แอปในตั้งค่าโทรศัพท์'}
+  catch(e){el.textContent='ไม่สำเร็จ: '+(e.message||e)}};
 $('pushX').onclick=()=>{$('pushBar').hidden=true;try{localStorage.setItem('evr-pushX',todayS())}catch(_){}};
 navigator.serviceWorker?.addEventListener('message',e=>{if(e.data&&e.data.go!=null)location.hash=e.data.go});
 
