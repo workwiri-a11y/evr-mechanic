@@ -251,3 +251,42 @@ nav .bd{background:var(--yel);color:#1b1212;border-radius:999px;padding:0 6px;fo
 #memSec h2{flex-wrap:wrap;row-gap:6px}
 @media (max-width:700px){#memSec h2{font-size:17px}#memSec h2 .mini,#memSec h2 .add{font-size:13px}#memSec h2>.mini:first-of-type,#sheetLink{margin-left:0!important}}
 #sponList .row,#taskList .row,#buyList .row,#memAdmin .mrow{content-visibility:auto;contain-intrinsic-size:auto 46px}
+/* ---------- แบบแอปมือถือ ---------- */
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.pill svg{width:18px;height:18px}
+.pill .av{display:none}
+#bnav{display:none}
+dialog.sheet{width:min(460px,calc(100% - 16px))}
+.more{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.more button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:92px;border:1px solid var(--line);background:var(--card);border-radius:16px;font-weight:600;font-size:13px;text-align:center;padding:10px 4px;position:relative}
+.more button svg{width:28px;height:28px;color:var(--red)}
+.more button:active{transform:scale(.96);background:var(--redbg)}
+.more .bd{position:absolute;top:8px;right:10px;background:var(--red);color:#fff;border-radius:999px;padding:0 7px;font-size:12px}
+button,.btn,.mini,.f,.cp{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.btn:active,.mini:active,.f:active,.cp:active,.add:active{transform:scale(.97)}
+@media (max-width:700px){
+  body{font-size:16px}
+  header{padding-top:env(safe-area-inset-top)}
+  .bar{flex-wrap:nowrap;padding:8px 12px;gap:8px}
+  .logo{flex:1 1 auto}
+  #tabs{display:none}
+  #teamSel{max-width:118px;font-size:14px;min-height:38px;padding:4px 8px}
+  .pill{padding:6px 9px}
+  #inboxBtn .lbl{display:none}
+  #meTag{padding:0;background:none}
+  #meTag .nm2,#meTag .role{display:none}
+  #meTag .av{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#fff;color:var(--red);font-weight:700;font-size:16px}
+  main{padding:10px 12px calc(84px + env(safe-area-inset-bottom))}
+  .strip{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none;padding:8px 10px}
+  .strip::-webkit-scrollbar{display:none}
+  .strip>*{flex:none}
+  #bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;max-width:none;margin:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:0;background:light-dark(rgba(255,255,255,.96),rgba(23,12,12,.96));-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);overflow:visible}
+  #bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;border-radius:12px;padding:4px 0;min-height:52px;color:var(--mute);font-size:11px;font-weight:600;opacity:1;position:relative}
+  #bnav button svg{width:24px;height:24px}
+  #bnav button[aria-current=true]{color:var(--red);background:none}
+  #bnav button[aria-current=true] svg{stroke-width:2.4}
+  #bnav .bd{position:absolute;top:0;left:calc(50% + 6px);background:var(--red);color:#fff;border-radius:999px;padding:0 6px;font-size:11px;line-height:17px;margin:0}
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+  .chat{height:calc(100dvh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  .row .btn,.row .mini{min-height:40px}
+}

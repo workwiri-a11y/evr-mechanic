@@ -15,7 +15,7 @@ const API=window.EVR_API_URL||'';
 const POLL=6000,SNAP='evr-snap:'+API;
 
 let token='',ver='',me='',perms=[],allPerms=[];
-const keepMem=new Set();let memTeam='';let pushKey='',lates=[],msgs=[],news=[],chatPeer=null,cq='',newsSeen=0;
+const NEED_BV=29;let bv=0,updErr='',updAsked=false;const keepMem=new Set();let memTeam='';let pushKey='',lates=[],msgs=[],news=[],chatPeer=null,cq='',newsSeen=0;
 let members={},tasks={},avail={},reqs=[],buys=[],teams={},roles={},spons=null,sfilter='open',sq='',editS=null;
 let view='tasks',filter='all',bfilter='open',weekOff=0,planOff=0,editT=null,editM=null,handT=null,curReq=null,editB=null,editTeam=null,editRole=null,curTeam=null;
 const seen=new Set();
@@ -110,7 +110,7 @@ function apply(j){
   if(j.spSame&&spons){}else{spons=j.sponsors||null;sv=spons?j.sv||'':''}
   if(curTeam==null||(curTeam&&!teams[curTeam]))curTeam=myTeam();
   tasks={};j.tasks.forEach(t=>tasks[t.id]=t);
-  avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];news=j.news||[];lates=j.late||[];if(j.push)pushKey=j.push;if(j.sheet){$('sheetLink').href=j.sheet;$('sheetLink').hidden=false}
+  avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];news=j.news||[];lates=j.late||[];if(j.push)pushKey=j.push;bv=j.bv||0;updErr=j.updErr||'';if(bv&&bv<NEED_BV&&!updAsked){updAsked=true;call('checkUpdate').then(x=>{if(x&&x.updated)setTimeout(()=>sync(true),4000)}).catch(()=>{})}if(j.sheet){$('sheetLink').href=j.sheet;$('sheetLink').hidden=false}
   if(!newsSeen){try{newsSeen=Number(localStorage.getItem('evr-newsSeen:'+me))||0}catch(_){}if(!newsSeen){newsSeen=Date.now();try{localStorage.setItem('evr-newsSeen:'+me,newsSeen)}catch(_){}}}
   if(!$('appView').hidden)softRender();
   saveSnap();if(!pushCheck.done){pushCheck.done=true;setTimeout(pushCheck,1500)}
@@ -168,15 +168,16 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('di
 
 /* ---------- header & strip ---------- */
 function renderHead(){
-  H('meTag').v=esc(nick(me))+(roles[members[me]?.role]?' <span class="role">'+esc(roles[members[me].role].name)+'</span>':'');
+  H('meTag').v='<span class="av">'+esc((nick(me)||'?').slice(0,1))+'</span><span class="nm2">'+esc(nick(me))+'</span>'+(roles[members[me]?.role]?' <span class="role">'+esc(roles[members[me].role].name)+'</span>':'');
+  $('moreSpon').hidden=!spons;$('moreAdmin').hidden=!(can('member.manage')||can('sys'));
   $('adminTab').hidden=!(can('member.manage')||can('sys'));
   document.querySelector('#tabs [data-v=spon]').hidden=!spons;
   $('addTask').hidden=!canEditT(curTeam||myTeam());$('addBuy').hidden=!can('buy.request');
   const ts=$('teamSel');H('teamSel').v='<option value="">ทุกฝ่าย</option>'+teamList().map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');ts.value=curTeam||'';
-  const cu=msgs.filter(m=>m.to===me&&!m.read).length;$('chatN').hidden=!cu;$('chatN').textContent=cu;
-  const nn=view==='news'?0:news.filter(x=>x.ts>newsSeen&&x.by!==me).length;$('newsN').hidden=!nn;$('newsN').textContent=nn;
+  const cu=msgs.filter(m=>m.to===me&&!m.read).length;['chatN','chatN2'].forEach(k=>{$(k).hidden=!cu;$(k).textContent=cu});
+  const nn=view==='news'?0:news.filter(x=>x.ts>newsSeen&&x.by!==me).length;['newsN','newsN2'].forEach(k=>{$(k).hidden=!nn;$(k).textContent=nn});
   $('addNews').hidden=!(can('news.team')||can('news.all'));
-  const n=reqs.filter(r=>r.status==='pending'&&r.to===me).length+(can('buy.manage')?buys.filter(b=>b.status==='pending').length:0);$('inboxN').hidden=!n;$('inboxN').textContent=n;
+  const n=reqs.filter(r=>r.status==='pending'&&r.to===me).length+(can('buy.manage')?buys.filter(b=>b.status==='pending').length:0);['inboxN','inboxN2','moreN'].forEach(k=>{$(k).hidden=!n;$(k).textContent=n});
 }
 function renderStrip(){
   const td=todayS(),open=taskList().filter(([,t])=>t.status!=='done'&&inTeam(t.team));
@@ -564,7 +565,8 @@ function renderAdmin(){
     <span class="sub">ชื่อผู้ใช้: <b>${m.username?esc(m.username):'<span class="wait">ยังไม่ตั้ง</span>'}</b>${m.hasPass?'':' · <span class="wait">ยังไม่มีรหัส</span>'}</span>
     <span class="sub hide">${m.email?esc(m.email):'<span class="wait">ไม่มีอีเมล</span>'}</span>
     <span class="acts">${m.email?`<button class="mini" data-a="inv" title="ส่งอีเมลให้กดเข้าแอปและตั้งรหัส">ส่งลิงก์</button>`:''}<button class="mini" data-a="edit">แก้ไข</button></span></div>`).join('')||'<div class="empty">ไม่มีสมาชิกในฝ่ายนี้</div>';
-  const sys=can('sys');$('roleSec').hidden=!sys;$('teamSec').hidden=!sys;
+  const sys=can('sys');$('roleSec').hidden=!sys;$('teamSec').hidden=!sys;$('sysSec').hidden=!sys;
+  $('sysInfo').textContent='หลังบ้านเวอร์ชัน '+(bv||'เก่า (ยังไม่มีระบบอัปเดตเอง)')+(bv&&bv>=NEED_BV?' · ล่าสุดแล้ว ✓':' · มีเวอร์ชันใหม่ '+NEED_BV)+(updErr?' · อัปเดตเองไม่ได้: '+updErr:'');
   if(!sys)return;
   const R=roleList();
   H('roleTable').v='<thead><tr><th></th>'+R.map(r=>`<th><button class="rname" data-r="${esc(r.id)}">${esc(r.name)} ✎</button><small>${memList().filter(([,m])=>m.role===r.id).length} คน</small></th>`).join('')+'</tr></thead><tbody>'+
@@ -610,6 +612,9 @@ function openMem(id){
   $('mDel').hidden=!id||id===me;$('mDel').textContent='ลบสมาชิก';delete $('mDel').dataset.sure;
   $('dMem').showModal();
 }
+$('sysUpd').onclick=async()=>{const b=$('sysUpd');b.disabled=true;b.textContent='กำลังอัปเดต…';
+  try{const j=await call('checkUpdate',{force:true});toast(j.updated?'อัปเดตหลังบ้านเป็น v'+j.to+' แล้ว':j.same?'ล่าสุดแล้ว':j.error?'อัปเดตไม่ได้: '+j.error:'ลองใหม่อีกครั้ง');if(j.updated)setTimeout(()=>sync(true),4000)}
+  catch(e){toast(e.message)}finally{b.disabled=false;b.textContent='อัปเดตหลังบ้านตอนนี้'}};
 $('addMem').onclick=()=>openMem(null);
 /* bulk import members (paste from Excel) */
 let impRows=[];
@@ -667,9 +672,14 @@ $('mDel').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.datase
 $('teamSel').addEventListener('change',e=>{curTeam=e.target.value;keepMem.clear();try{localStorage.setItem('evr-team',curTeam)}catch(_){}render()});
 function setView(v){if((v==='admin'&&!(can('member.manage')||can('sys')))||(v==='spon'&&!spons))v='tasks';view=v;
   document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));
+  const main=['tasks','chat','news','buy'];document.querySelectorAll('#bnav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v||(b.dataset.v==='more'&&!main.includes(v))));
+  scrollTo(0,0);
   VIEWS.forEach(k=>$('v-'+k).hidden=k!==v);
   if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);render()}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
+$('bnav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v==='more')$('dMore').showModal();else setView(b.dataset.v)});
+$('dMore').addEventListener('close',()=>{const v=$('dMore').returnValue;$('dMore').returnValue='';if(!v)return;if(v==='inbox')$('inboxBtn').click();else if(v==='me')$('meTag').click();else setView(v)});
+$('dMore').addEventListener('click',e=>{if(e.target===$('dMore'))$('dMore').close()});
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h.startsWith('invite=')){startInvite(decodeURIComponent(h.slice(7)));return}if(h.startsWith('chat=')&&me){chatPeer=decodeURIComponent(h.slice(5));setView('chat');return}if(VIEWS.includes(h)&&h!==view)setView(h)});
 function render(){if(!me)return;renderHead();renderStrip();
   if(view==='tasks')renderTasks();if(view==='plan')renderPlan();if(view==='days')renderDays();$('strip').hidden=view==='chat';if(view==='chat')renderChat();if(view==='news')renderNews();if(view==='buy')renderBuy();if(view==='spon')renderSpon();if(view==='team')renderTeam();if(view==='admin')renderAdmin();
