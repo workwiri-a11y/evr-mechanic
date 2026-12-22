@@ -101,7 +101,7 @@ function apply(j){
   if(j.spSame&&spons){}else{spons=j.sponsors||null;sv=spons?j.sv||'':''}
   if(curTeam==null||(curTeam&&!teams[curTeam]))curTeam=myTeam();
   tasks={};j.tasks.forEach(t=>tasks[t.id]=t);
-  avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];news=j.news||[];lates=j.late||[];if(j.push)pushKey=j.push;
+  avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];news=j.news||[];lates=j.late||[];if(j.push)pushKey=j.push;if(j.sheet){$('sheetLink').href=j.sheet;$('sheetLink').hidden=false}
   if(!newsSeen){try{newsSeen=Number(localStorage.getItem('evr-newsSeen:'+me))||0}catch(_){}if(!newsSeen){newsSeen=Date.now();try{localStorage.setItem('evr-newsSeen:'+me,newsSeen)}catch(_){}}}
   if(!$('appView').hidden)render();
   saveSnap();pushCheck();
