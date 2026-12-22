@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="EVR">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=25">
+<link rel="stylesheet" href="styles.css?v=26">
 </head>
 <body>
 <div class="login" id="loginView" hidden>
@@ -151,8 +151,9 @@
 
   <section id="v-admin" hidden>
     <div id="memSec">
-      <h2 style="display:flex;align-items:center;gap:8px">สมาชิก ชื่อผู้ใช้ และรหัสผ่าน <a class="mini" id="sheetLink" target="_blank" rel="noopener" hidden style="margin-left:auto;text-decoration:none">เปิด Google Sheet</a><button class="mini" id="invAll" style="margin-left:0">ส่งลิงก์ให้คนที่ยังไม่มีรหัส</button><button class="mini" id="impMem" style="margin-left:0">วางรายชื่อจาก Excel</button><button class="add" id="addMem" style="margin-left:0">+ เพิ่มสมาชิก</button></h2>
-      <p class="legend">ตั้งฝ่าย บทบาท ชื่อผู้ใช้ และรหัสผ่านให้แต่ละคน ใส่อีเมลไว้เพื่อให้ได้รับแจ้งเตือน (ดูตามฝ่ายที่เลือกด้านบน)</p>
+      <h2 style="display:flex;align-items:center;gap:8px"><span style="flex:1 1 100%">สมาชิก ชื่อผู้ใช้ และรหัสผ่าน</span><a class="mini" id="sheetLink" target="_blank" rel="noopener" hidden style="margin-left:auto;text-decoration:none">เปิด Google Sheet</a><button class="mini" id="invAll" style="margin-left:0">ส่งลิงก์ให้คนที่ยังไม่มีรหัส</button><button class="mini" id="impMem" style="margin-left:0">วางรายชื่อจาก Excel</button><button class="add" id="addMem" style="margin-left:0">+ เพิ่มสมาชิก</button></h2>
+      <p class="legend">ตั้งฝ่าย บทบาท ชื่อผู้ใช้ และรหัสผ่านให้แต่ละคน ใส่อีเมลไว้เพื่อให้ได้รับแจ้งเตือน </p>
+      <div class="tools" id="memTeams"></div>
       <div id="memAdmin" class="list"></div>
     </div>
     <div id="roleSec" hidden>
@@ -402,7 +403,7 @@
 </form></dialog>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="config.js?v=25"></script>
-<script src="app.js?v=25"></script>
+<script src="config.js?v=26"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>

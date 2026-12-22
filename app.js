@@ -15,7 +15,7 @@ const API=window.EVR_API_URL||'';
 const POLL=6000,SNAP='evr-snap:'+API;
 
 let token='',ver='',me='',perms=[],allPerms=[];
-const keepMem=new Set();let pushKey='',lates=[],msgs=[],news=[],chatPeer=null,cq='',newsSeen=0;
+const keepMem=new Set();let memTeam='';let pushKey='',lates=[],msgs=[],news=[],chatPeer=null,cq='',newsSeen=0;
 let members={},tasks={},avail={},reqs=[],buys=[],teams={},roles={},spons=null,sfilter='open',sq='',editS=null;
 let view='tasks',filter='all',bfilter='open',weekOff=0,planOff=0,editT=null,editM=null,handT=null,curReq=null,editB=null,editTeam=null,editRole=null,curTeam=null;
 const seen=new Set();
@@ -545,7 +545,8 @@ function renderAdmin(){
   if(!(can('member.manage')||can('sys')))return;
   $('memSec').hidden=!can('member.manage');
   $('impAllTeam').innerHTML='<option value="">ตั้งฝ่ายให้ทุกคน…</option>'+teamList().map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
-  $('memAdmin').innerHTML=memList().filter(([id,m])=>inTeam(m.team)||keepMem.has(id)).map(([id,m])=>`<div class="mrow" data-id="${esc(id)}"><span><span class="nm">${esc(m.nick)}</span> ${tTag(m.team)} <span class="chip h">${esc(roles[m.role]?.name||'-')}</span></span>
+  $('memTeams').innerHTML=[['','ทุกฝ่าย'],...teamList().map(t=>[t.id,t.name])].map(([id,n])=>`<button class="f" data-t="${esc(id)}" aria-pressed="${memTeam===id}">${esc(n)} <small>${memList().filter(([,m])=>!id||m.team===id).length}</small></button>`).join('');
+  $('memAdmin').innerHTML=memList().filter(([id,m])=>!memTeam||m.team===memTeam||keepMem.has(id)).map(([id,m])=>`<div class="mrow" data-id="${esc(id)}"><span><span class="nm">${esc(m.nick)}</span> ${tTag(m.team)} <span class="chip h">${esc(roles[m.role]?.name||'-')}</span></span>
     <span class="sub">ชื่อผู้ใช้: <b>${m.username?esc(m.username):'<span class="wait">ยังไม่ตั้ง</span>'}</b>${m.hasPass?'':' · <span class="wait">ยังไม่มีรหัส</span>'}</span>
     <span class="sub hide">${m.email?esc(m.email):'<span class="wait">ไม่มีอีเมล</span>'}</span>
     <span class="acts">${m.email?`<button class="mini" data-a="inv" title="ส่งอีเมลให้กดเข้าแอปและตั้งรหัส">ส่งลิงก์</button>`:''}<button class="mini" data-a="edit">แก้ไข</button></span></div>`).join('')||'<div class="empty">ไม่มีสมาชิกในฝ่ายนี้</div>';
@@ -573,6 +574,7 @@ function openTeam(id){editTeam=id;const t=id?teams[id]:{name:'',color:'#d7141a'}
 $('addTeam').onclick=()=>openTeam(null);
 $('fTeam').addEventListener('submit',async e=>{e.preventDefault();$('dTeam').close();await act('saveTeam',{team:{id:editTeam||'',name:$('tmName').value.trim(),color:$('tmColor').value}},'บันทึกแล้ว')});
 $('tmDel').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อลบจริง';return}$('dTeam').close();await act('deleteTeam',{id:editTeam},'ลบฝ่ายแล้ว')};
+$('memTeams').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;memTeam=b.dataset.t;keepMem.clear();renderAdmin()});
 $('memAdmin').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('.mrow').dataset.id;if(b.dataset.a==='edit')openMem(id);if(b.dataset.a==='inv')sendInvite([id])});
 async function sendInvite(ids){
   const L=ids.map(i=>members[i]).filter(Boolean);if(!L.length){toast('ไม่มีใครที่ต้องส่ง');return}
@@ -642,7 +644,7 @@ $('fImp').addEventListener('submit',async e=>{e.preventDefault();if(!impRows.len
 $('fMem').addEventListener('submit',async e=>{e.preventDefault();
   const p={member:{id:editM||'',nick:$('mNick').value.trim(),username:$('mUser').value.trim(),team:$('mTeam').value,role:$('mRole').disabled?'':$('mRole').value,email:$('mEmail').value.trim(),year:$('mYear').value.trim(),skill:$('mSkill').value.trim(),phone:$('mPhone').value.trim(),line:$('mLine').value.trim()}};
   if($('mPass').value)p.password=$('mPass').value;
-  if(editM)keepMem.add(editM);const moved=curTeam&&p.member.team!==curTeam;
+  if(editM)keepMem.add(editM);const moved=memTeam&&p.member.team!==memTeam;
   if(await act('saveMember',p,()=>(moved?'ย้าย '+p.member.nick+' ไปฝ่าย '+teamName(p.member.team)+' แล้ว (ดูได้ที่ฝ่ายนั้น)':'บันทึกแล้ว')+(p.password?' ส่งชื่อผู้ใช้กับรหัสให้ '+p.member.nick+' ได้เลย':'')))$('dMem').close()});
 $('mDel').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อลบจริง';return}
   $('dMem').close();await act('deleteMember',{id:editM},'ลบแล้ว')};

@@ -248,3 +248,5 @@ nav .bd{background:var(--yel);color:#1b1212;border-radius:999px;padding:0 6px;fo
 @media (max-width:700px){.chat{height:calc(100dvh - 160px)}}
 .pushbar{display:flex;align-items:center;gap:8px;background:var(--yelbg);color:var(--yelink);border:1px solid var(--yel);border-radius:12px;padding:8px 10px;margin-bottom:8px;font-size:14px;font-weight:600}
 .pushbar span{flex:1}.pushbar .btn{min-height:38px;padding:6px 14px}
+#memSec h2{flex-wrap:wrap;row-gap:6px}
+@media (max-width:700px){#memSec h2{font-size:17px}#memSec h2 .mini,#memSec h2 .add{font-size:13px}#memSec h2>.mini:first-of-type,#sheetLink{margin-left:0!important}}
