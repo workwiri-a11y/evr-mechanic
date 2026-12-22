@@ -15,7 +15,7 @@ const API=window.EVR_API_URL||'';
 const POLL=6000,SNAP='evr-snap:'+API;
 
 let token='',ver='',me='',perms=[],allPerms=[];
-let lates=[],msgs=[],news=[],chatPeer=null,cq='',newsSeen=0;
+let pushKey='',lates=[],msgs=[],news=[],chatPeer=null,cq='',newsSeen=0;
 let members={},tasks={},avail={},reqs=[],buys=[],teams={},roles={},spons=null,sfilter='open',sq='',editS=null;
 let view='tasks',filter='all',bfilter='open',weekOff=0,planOff=0,editT=null,editM=null,handT=null,curReq=null,editB=null,editTeam=null,editRole=null,curTeam=null;
 const seen=new Set();
@@ -101,12 +101,12 @@ function apply(j){
   if(j.spSame&&spons){}else{spons=j.sponsors||null;sv=spons?j.sv||'':''}
   if(curTeam==null||(curTeam&&!teams[curTeam]))curTeam=myTeam();
   tasks={};j.tasks.forEach(t=>tasks[t.id]=t);
-  avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];news=j.news||[];lates=j.late||[];
+  avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];news=j.news||[];lates=j.late||[];if(j.push)pushKey=j.push;
   if(!newsSeen){try{newsSeen=Number(localStorage.getItem('evr-newsSeen:'+me))||0}catch(_){}if(!newsSeen){newsSeen=Date.now();try{localStorage.setItem('evr-newsSeen:'+me,newsSeen)}catch(_){}}}
   if(!$('appView').hidden)render();
-  saveSnap();
+  saveSnap();pushCheck();
 }
-function saveSnap(){clearTimeout(saveSnap.k);saveSnap.k=setTimeout(()=>{try{localStorage.setItem(SNAP,JSON.stringify({v:ver,sv,me,perms,allPerms,members:Object.values(members),teams:Object.values(teams),roles:Object.values(roles),purchases:buys,sponsors:spons,tasks:Object.values(tasks),avail,requests:reqs,messages:msgs,news,late:lates}))}catch(_){}},800)}
+function saveSnap(){clearTimeout(saveSnap.k);saveSnap.k=setTimeout(()=>{try{localStorage.setItem(SNAP,JSON.stringify({v:ver,sv,me,perms,allPerms,members:Object.values(members),teams:Object.values(teams),roles:Object.values(roles),purchases:buys,sponsors:spons,push:pushKey,tasks:Object.values(tasks),avail,requests:reqs,messages:msgs,news,late:lates}))}catch(_){}},800)}
 function loadSnap(){try{const j=JSON.parse(localStorage.getItem(SNAP)||'null');if(j&&j.members){apply(j);sv=j.sv||'';return true}}catch(_){}return false}
 let syncing=false,again=false,lastOk=0;
 async function sync(force){
@@ -136,7 +136,7 @@ $('fLogin').addEventListener('submit',async e=>{e.preventDefault();
     $('lPass').value='';showApp(true);await sync(true);setView(view)}
   catch(err){$('lErr').hidden=false;$('lErr').textContent=err.message}
   finally{$('lGo').disabled=false;$('lGo').textContent='เข้าสู่ระบบ'}});
-function logoutLocal(){token='';ver='';sv='';me='';msgs=[];news=[];chatPeer=null;newsSeen=0;spons=null;try{localStorage.removeItem('evr-token');localStorage.removeItem(SNAP)}catch(_){}showApp(false)}
+function logoutLocal(){try{caches.delete('evr-auth')}catch(_){}pushSent='';token='';ver='';sv='';me='';msgs=[];news=[];chatPeer=null;newsSeen=0;spons=null;try{localStorage.removeItem('evr-token');localStorage.removeItem(SNAP)}catch(_){}showApp(false)}
 
 /* ---------- helpers ---------- */
 function confirmBox(head,html,yes='ยืนยัน'){
@@ -735,6 +735,40 @@ $('fInv').addEventListener('submit',async e=>{e.preventDefault();$('iErr').hidde
     history.replaceState(null,'','#tasks');view='tasks';showApp(true);await sync(true);setView('tasks');toast('ตั้งรหัสเรียบร้อย ชื่อผู้ใช้ของคุณคือ '+j.username)}
   catch(err){$('iErr').hidden=false;$('iErr').textContent=err.message}
   finally{$('iGo').disabled=false;$('iGo').textContent='ตั้งรหัสและเข้าแอป'}});
+
+/* ---------- แจ้งเตือนเข้าโทรศัพท์ ---------- */
+let pushSent='',authSaved='';
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const u8=b=>{const s=atob(b.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-b.length%4)%4));return Uint8Array.from(s,c=>c.charCodeAt(0))};
+function saveAuth(){const k=API+'|'+token;if(!token||authSaved===k)return;authSaved=k;try{caches.open('evr-auth').then(c=>c.put('auth',new Response(JSON.stringify({api:API,token})))).catch(()=>{authSaved=''})}catch(_){}}
+async function subscribe(test){
+  const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(sub&&localStorage.getItem('evr-pushKey')!==pushKey){try{await sub.unsubscribe()}catch(_){}sub=null}
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(pushKey)});
+  try{localStorage.setItem('evr-pushKey',pushKey)}catch(_){}
+  const k=me+'|'+sub.endpoint;if(pushSent===k&&!test)return;pushSent=k;
+  await call('pushSub',{endpoint:sub.endpoint,test:!!test});
+}
+function pushCheck(){
+  saveAuth();
+  const bar=$('pushBar');let show=false;
+  if(!pushKey){bar.hidden=true;return}
+  if(pushOK()){
+    if(Notification.permission==='granted')subscribe(false).catch(()=>{});
+    else if(Notification.permission==='default'){show=true;$('pushTxt').textContent='🔔 เปิดการแจ้งเตือน ให้แชท ประกาศ และงานใหม่เด้งเข้าโทรศัพท์';$('pushOn').hidden=false}
+  }else if(isIOS&&!standalone){show=true;$('pushTxt').textContent='🔔 อยากให้แจ้งเตือนเด้งเข้า iPhone: กดปุ่มแชร์ ⎋ แล้ว "เพิ่มไปยังหน้าจอโฮม" จากนั้นเปิดแอปจากไอคอน EVR';$('pushOn').hidden=true}
+  try{if(localStorage.getItem('evr-pushX')===todayS())show=false}catch(_){}
+  bar.hidden=!show;
+}
+$('pushOn').onclick=async()=>{
+  try{const p=await Notification.requestPermission();
+    if(p==='granted'){await subscribe(true);toast('เปิดแจ้งเตือนแล้ว ✓');$('pushBar').hidden=true}
+    else{toast('ยังไม่ได้อนุญาต เปิดได้ที่ตั้งค่าเบราว์เซอร์ > การแจ้งเตือน');$('pushBar').hidden=true}}
+  catch(e){toast('เปิดแจ้งเตือนไม่สำเร็จ: '+(e.message||e))}};
+$('pushX').onclick=()=>{$('pushBar').hidden=true;try{localStorage.setItem('evr-pushX',todayS())}catch(_){}};
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data&&e.data.go!=null)location.hash=e.data.go});
 
 /* ---------- install (PWA) ---------- */
 let deferred=null;
