@@ -19,7 +19,7 @@ let pushKey='',lates=[],msgs=[],news=[],chatPeer=null,cq='',newsSeen=0;
 let members={},tasks={},avail={},reqs=[],buys=[],teams={},roles={},spons=null,sfilter='open',sq='',editS=null;
 let view='tasks',filter='all',bfilter='open',weekOff=0,planOff=0,editT=null,editM=null,handT=null,curReq=null,editB=null,editTeam=null,editRole=null,curTeam=null;
 const seen=new Set();
-try{token=localStorage.getItem('evr-token')||'';curTeam=localStorage.getItem('evr-team');if(localStorage.getItem('evr-api')!==API){token='';localStorage.removeItem('evr-token');localStorage.setItem('evr-api',API)}}catch(_){}
+try{token=localStorage.getItem('evr-token')||'';curTeam=localStorage.getItem('evr-team');localStorage.setItem('evr-api',API)}catch(_){}
 
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -123,7 +123,14 @@ async function sync(force){
 function schedule(){clearTimeout(pollT);const d=fails?Math.min(60000,POLL*2**Math.min(fails,3)):POLL;
   pollT=setTimeout(async()=>{if(document.visibilityState==='visible'&&navigator.onLine)await sync();schedule()},d)}
 schedule();
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){sync();checkUpdate()}});
+/* มีเวอร์ชันใหม่ขึ้นเว็บ: โหลดใหม่เองตอนกลับมาเปิดแอป (ไม่ต้องบอกใคร) */
+const MYV=(document.querySelector('script[src*="app.js"]')?.getAttribute('src').match(/v=(\d+)/)||[])[1]||'';
+let lastChk=0;
+async function checkUpdate(){if(!MYV||Date.now()-lastChk<60000||pending)return;lastChk=Date.now();
+  try{const t=await (await fetch('index.html?chk='+Date.now(),{cache:'no-store'})).text();const v=(t.match(/app\.js\?v=(\d+)/)||[])[1];
+    if(v&&v!==MYV&&!document.querySelector('dialog[open]')&&!(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)))location.reload()}catch(_){}}
+setInterval(checkUpdate,10*60000);
 addEventListener('focus',()=>sync());
 addEventListener('online',()=>{fails=0;net();sync()});addEventListener('offline',net);
 
