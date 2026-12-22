@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="EVR">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=17">
+<link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
 <div class="login" id="loginView" hidden>
@@ -23,6 +23,15 @@
     <label>รหัสผ่าน<input id="lPass" type="password" autocomplete="current-password" required></label>
     <p class="err" id="lErr" hidden></p>
     <button class="btn pri" type="submit" id="lGo">เข้าสู่ระบบ</button>
+  </form>
+  <form id="fInv" hidden>
+    <img class="loginLogo" src="logo.png" alt="EVR"><h1 id="invHead">ยินดีต้อนรับสู่ EVR</h1>
+    <p id="invSub">ตั้งชื่อผู้ใช้และรหัสผ่านครั้งเดียว แล้วเข้าใช้ได้เลย</p>
+    <label>ชื่อผู้ใช้ <small>ภาษาอังกฤษหรือตัวเลข</small><input id="iUser" autocomplete="username" autocapitalize="off" spellcheck="false" required minlength="3"></label>
+    <label>ตั้งรหัสผ่าน<input id="iPass" type="password" autocomplete="new-password" required minlength="4"></label>
+    <label>พิมพ์รหัสผ่านอีกครั้ง<input id="iPass2" type="password" autocomplete="new-password" required minlength="4"></label>
+    <p class="err" id="iErr" hidden></p>
+    <button class="btn pri" type="submit" id="iGo">ตั้งรหัสและเข้าแอป</button>
   </form>
 </div>
 
@@ -39,6 +48,8 @@
     <button data-v="tasks" aria-current="true">งาน</button>
     <button data-v="plan">ตารางช่วงงาน</button>
     <button data-v="days">ใครเข้าวันไหน</button>
+    <button data-v="chat">แชท <b class="bd" id="chatN" hidden></b></button>
+    <button data-v="news">ประกาศ <b class="bd" id="newsN" hidden></b></button>
     <button data-v="buy">ขอซื้อ</button>
     <button data-v="spon" hidden>สปอนเซอร์</button>
     <button data-v="team">สมาชิก</button>
@@ -119,11 +130,27 @@
     <p class="legend">แถบซ้าย: เขียว = ตกลง · เหลือง = ไม่ชัวร์ · แดง = ไม่ตกลง · เปลี่ยนสถานะได้จากช่องเลือกในแถวเลย</p>
   </section>
 
-  <section id="v-team" hidden><div id="teamList" class="list"></div></section>
+  <section id="v-chat" hidden>
+    <div class="chat" id="chatBox">
+      <div class="cpeople"><input id="cSearch" type="search" placeholder="ค้นหาชื่อ…" aria-label="ค้นหาชื่อ"><div id="cList"></div></div>
+      <div class="cpane">
+        <div class="chead"><button class="mini" id="cBack" aria-label="กลับ">‹</button><b id="cName">เลือกคนที่จะคุยด้วย</b><span id="cTeam"></span></div>
+        <div class="cmsgs" id="cMsgs"><div class="empty">เลือกชื่อทางซ้ายเพื่อเริ่มแชท</div></div>
+        <form class="csend" id="fChat"><textarea id="cText" rows="1" placeholder="พิมพ์ข้อความ…" disabled></textarea><button class="btn pri" id="cGo" disabled>ส่ง</button></form>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-news" hidden>
+    <div class="tools"><button class="add" id="addNews" hidden>+ ประกาศ</button></div>
+    <div id="newsList"></div>
+  </section>
+
+  <section id="v-team" hidden><div id="lateBox"></div><div id="teamList" class="list"></div></section>
 
   <section id="v-admin" hidden>
     <div id="memSec">
-      <h2 style="display:flex;align-items:center;gap:8px">สมาชิก ชื่อผู้ใช้ และรหัสผ่าน <button class="mini" id="impMem" style="margin-left:auto">วางรายชื่อจาก Excel</button><button class="add" id="addMem" style="margin-left:0">+ เพิ่มสมาชิก</button></h2>
+      <h2 style="display:flex;align-items:center;gap:8px">สมาชิก ชื่อผู้ใช้ และรหัสผ่าน <button class="mini" id="invAll" style="margin-left:auto">ส่งลิงก์ให้คนที่ยังไม่มีรหัส</button><button class="mini" id="impMem" style="margin-left:0">วางรายชื่อจาก Excel</button><button class="add" id="addMem" style="margin-left:0">+ เพิ่มสมาชิก</button></h2>
       <p class="legend">ตั้งฝ่าย บทบาท ชื่อผู้ใช้ และรหัสผ่านให้แต่ละคน ใส่อีเมลไว้เพื่อให้ได้รับแจ้งเตือน (ดูตามฝ่ายที่เลือกด้านบน)</p>
       <div id="memAdmin" class="list"></div>
     </div>
@@ -140,6 +167,14 @@
 </main>
 </div>
 
+<dialog id="dNews"><form id="fNews">
+  <h3>ประกาศข่าวสาร</h3>
+  <label>ส่งถึง<select id="nTeam"></select></label>
+  <label>หัวข้อ<input id="nTitle" required maxlength="200"></label>
+  <label>รายละเอียด<textarea id="nBody" rows="5"></textarea></label>
+  <p class="legend">ทุกคนที่ได้รับจะเห็นในแอปและได้อีเมลด้วย</p>
+  <div class="dfoot"><button type="button" class="btn" data-close>ยกเลิก</button><button type="submit" class="btn pri">ประกาศ</button></div>
+</form></dialog>
 <dialog id="dTask"><form id="fTask">
   <h3 id="tHead">งานใหม่</h3>
   <label>ชื่องาน<textarea id="tTitle" required></textarea></label>
@@ -364,7 +399,7 @@
 </form></dialog>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="config.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="config.js?v=18"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

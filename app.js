@@ -3,18 +3,19 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PARTS=['มอเตอร์/เครื่องยนต์','ไฟฟ้า/แบต','ช่วงล่าง','เบรก','ระบบส่งกำลัง','พวงมาลัย','เฟรม/ตัวถัง','ล้อ/ยาง','เครื่องมือ/อู่','เอกสาร','ติดต่อสปอนเซอร์','บัญชี/งบ','อื่นๆ'];
 const SKILLS=['ทั่วไป','มอเตอร์/เครื่องยนต์','ไฟฟ้า/แบต','ช่วงล่าง','เบรก','ระบบส่งกำลัง','เฟรม/ตัวถัง','งานเชื่อม/กลึง','CAD/ออกแบบ','วงจร/โปรแกรม','บัญชี/งบประมาณ','ประสานงาน/สปอนเซอร์'];
-const PERM_L={'task.view_all':'เห็นงานของทุกฝ่าย','task.take':'กดรับงานเองได้','task.edit_team':'เพิ่ม แก้ ลบงานในฝ่ายตัวเอง','task.assign_team':'สั่งงานในฝ่ายตัวเอง','task.edit_all':'เพิ่ม แก้ ลบงานทุกฝ่าย','task.assign_all':'สั่งงานทุกฝ่าย','avail.edit_others':'แก้วันเข้าของคนอื่น','buy.request':'ส่งคำขอซื้อ','buy.view_all':'ดูคำขอซื้อทุกฝ่าย','buy.manage':'อนุมัติและอัปเดตการซื้อ (ได้รับแจ้งเตือน)','spon.view':'ดูข้อมูลสปอนเซอร์','spon.edit':'เพิ่ม แก้ ลบข้อมูลสปอนเซอร์ (ฝ่าย Sponsor ได้เองอัตโนมัติ)','member.manage':'จัดการสมาชิก ชื่อผู้ใช้ รหัส ฝ่าย บทบาท','sys':'ผู้ดูแลระบบ (ทำได้ทุกอย่าง)'};
+const PERM_L={'task.view_all':'เห็นงานของทุกฝ่าย','task.take':'กดรับงานเองได้','task.edit_team':'เพิ่ม แก้ ลบงานในฝ่ายตัวเอง','task.assign_team':'สั่งงานในฝ่ายตัวเอง','task.edit_all':'เพิ่ม แก้ ลบงานทุกฝ่าย','task.assign_all':'สั่งงานทุกฝ่าย','avail.edit_others':'แก้วันเข้าของคนอื่น','buy.request':'ส่งคำขอซื้อ','buy.view_all':'ดูคำขอซื้อทุกฝ่าย','buy.manage':'อนุมัติและอัปเดตการซื้อ (ได้รับแจ้งเตือน)','spon.view':'ดูข้อมูลสปอนเซอร์','spon.edit':'เพิ่ม แก้ ลบข้อมูลสปอนเซอร์ (ฝ่าย Sponsor ได้เองอัตโนมัติ)','news.team':'ประกาศข่าวถึงคนในฝ่ายตัวเอง','news.all':'ประกาศข่าวถึงทุกคน/ทุกฝ่าย','member.manage':'จัดการสมาชิก ชื่อผู้ใช้ รหัส ฝ่าย บทบาท','sys':'ผู้ดูแลระบบ (ทำได้ทุกอย่าง)'};
 const BUY_ST={pending:'รออนุมัติ',approved:'อนุมัติแล้ว',rejected:'ไม่อนุมัติ',ordered:'สั่งซื้อแล้ว',received:'ได้ของแล้ว',cancelled:'ยกเลิก'};
 const ST=[['todo','ยังไม่เริ่ม'],['doing','กำลังทำ'],['stuck','ค้าง/รอของ'],['done','เสร็จแล้ว']];
 const DAYS=['อา','จ','อ','พ','พฤ','ศ','ส'];
 const CYCLE={'':'y',y:'h',h:'n',n:''},SYM={y:'✓',h:'½',n:'✗','':''};
-const VIEWS=['tasks','plan','days','buy','spon','team','admin'];
+const VIEWS=['tasks','plan','days','chat','news','buy','spon','team','admin'];
 const SP_ST=[['lead','รายชื่อ ยังไม่ติดต่อ'],['contacted','ติดต่อแล้ว'],['proposal','ส่งข้อเสนอแล้ว'],['confirmed','ตอบรับแล้ว'],['received','ได้รับแล้ว'],['declined','ปฏิเสธ']];
 const SP_KIND=['เงินสด','สิ่งของ','ส่วนลด','บริการ','สถานที่'];
 const API=window.EVR_API_URL||'';
 const POLL=8000,SNAP='evr-snap:'+API;
 
 let token='',ver='',me='',perms=[],allPerms=[];
+let lates=[],msgs=[],news=[],chatPeer=null,cq='',newsSeen=0;
 let members={},tasks={},avail={},reqs=[],buys=[],teams={},roles={},spons=null,sfilter='open',sq='',editS=null;
 let view='tasks',filter='all',bfilter='open',weekOff=0,planOff=0,editT=null,editM=null,handT=null,curReq=null,editB=null,editTeam=null,editRole=null,curTeam=null;
 const seen=new Set();
@@ -76,11 +77,12 @@ function apply(j){
   if(j.spSame&&spons){}else{spons=j.sponsors||null;sv=spons?j.sv||'':''}
   if(curTeam==null||(curTeam&&!teams[curTeam]))curTeam=myTeam();
   tasks={};j.tasks.forEach(t=>tasks[t.id]=t);
-  avail=j.avail||{};reqs=j.requests||[];
+  avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];news=j.news||[];lates=j.late||[];
+  if(!newsSeen){try{newsSeen=Number(localStorage.getItem('evr-newsSeen:'+me))||0}catch(_){}if(!newsSeen){newsSeen=Date.now();try{localStorage.setItem('evr-newsSeen:'+me,newsSeen)}catch(_){}}}
   if(!$('appView').hidden)render();
   saveSnap();
 }
-function saveSnap(){clearTimeout(saveSnap.k);saveSnap.k=setTimeout(()=>{try{localStorage.setItem(SNAP,JSON.stringify({v:ver,sv,me,perms,allPerms,members:Object.values(members),teams:Object.values(teams),roles:Object.values(roles),purchases:buys,sponsors:spons,tasks:Object.values(tasks),avail,requests:reqs}))}catch(_){}},800)}
+function saveSnap(){clearTimeout(saveSnap.k);saveSnap.k=setTimeout(()=>{try{localStorage.setItem(SNAP,JSON.stringify({v:ver,sv,me,perms,allPerms,members:Object.values(members),teams:Object.values(teams),roles:Object.values(roles),purchases:buys,sponsors:spons,tasks:Object.values(tasks),avail,requests:reqs,messages:msgs,news,late:lates}))}catch(_){}},800)}
 function loadSnap(){try{const j=JSON.parse(localStorage.getItem(SNAP)||'null');if(j&&j.members){apply(j);sv=j.sv||'';return true}}catch(_){}return false}
 let syncing=false,again=false,lastOk=0;
 async function sync(force){
@@ -110,7 +112,7 @@ $('fLogin').addEventListener('submit',async e=>{e.preventDefault();
     $('lPass').value='';showApp(true);await sync(true);setView(view)}
   catch(err){$('lErr').hidden=false;$('lErr').textContent=err.message}
   finally{$('lGo').disabled=false;$('lGo').textContent='เข้าสู่ระบบ'}});
-function logoutLocal(){token='';ver='';sv='';me='';spons=null;try{localStorage.removeItem('evr-token');localStorage.removeItem(SNAP)}catch(_){}showApp(false)}
+function logoutLocal(){token='';ver='';sv='';me='';msgs=[];news=[];chatPeer=null;newsSeen=0;spons=null;try{localStorage.removeItem('evr-token');localStorage.removeItem(SNAP)}catch(_){}showApp(false)}
 
 /* ---------- helpers ---------- */
 function confirmBox(head,html,yes='ยืนยัน'){
@@ -128,6 +130,9 @@ function renderHead(){
   document.querySelector('#tabs [data-v=spon]').hidden=!spons;
   $('addTask').hidden=!canEditT(curTeam||myTeam());$('addBuy').hidden=!can('buy.request');
   const ts=$('teamSel');ts.innerHTML='<option value="">ทุกฝ่าย</option>'+teamList().map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');ts.value=curTeam||'';
+  const cu=msgs.filter(m=>m.to===me&&!m.read).length;$('chatN').hidden=!cu;$('chatN').textContent=cu;
+  const nn=view==='news'?0:news.filter(x=>x.ts>newsSeen&&x.by!==me).length;$('newsN').hidden=!nn;$('newsN').textContent=nn;
+  $('addNews').hidden=!(can('news.team')||can('news.all'));
   const n=reqs.filter(r=>r.status==='pending'&&r.to===me).length+(can('buy.manage')?buys.filter(b=>b.status==='pending').length:0);$('inboxN').hidden=!n;$('inboxN').textContent=n;
 }
 function renderStrip(){
@@ -317,7 +322,7 @@ $('wPrev').onclick=()=>{weekOff--;renderDays()};$('wNext').onclick=()=>{weekOff+
 
 /* ---------- team ---------- */
 function renderTeam(){
-  const td=todayS();
+  const td=todayS();renderLate();
   const groups=(curTeam?[teams[curTeam]]:teamList()).filter(Boolean);
   const orphan=memList().filter(([,m])=>!teams[m.team]);
   const one=([id,m])=>{
@@ -326,7 +331,7 @@ function renderTeam(){
     const pend=reqs.filter(r=>r.status==='pending'&&r.to===id).length;
     return `<div class="mrow"><span><span class="nm">${esc(m.nick)}</span> <span class="chip h">${esc(roles[m.role]?.name||'')}</span><span class="sub" style="display:block">${esc([m.year,m.skill].filter(Boolean).join(' · '))}</span></span>
       <span class="hide sub">${esc([m.phone,m.line&&('Line '+m.line)].filter(Boolean).join(' · '))}</span>
-      <span class="nums"><span>ถือ ${open.length}</span>${stuck?`<span class="bad">ค้าง ${stuck}</span>`:''}${late?`<span class="bad">เลย ${late}</span>`:''}${pend?`<span class="bad">รอตอบ ${pend}</span>`:''}${v?`<span class="chip ${v==='h'?'h':v==='n'?'n':''}">วันนี้ ${SYM[v]}</span>`:''}</span><span></span></div>`};
+      <span class="nums"><span>ถือ ${open.length}</span>${stuck?`<span class="bad">ค้าง ${stuck}</span>`:''}${late?`<span class="bad">เลย ${late}</span>`:''}${(()=>{const n=lates.filter(l=>l.member===id).length;return n?`<span class="chip h" title="เคยส่งงานเลยกำหนด">เคยเลย ${n}</span>`:''})()}${pend?`<span class="bad">รอตอบ ${pend}</span>`:''}${v?`<span class="chip ${v==='h'?'h':v==='n'?'n':''}">วันนี้ ${SYM[v]}</span>`:''}</span><span></span></div>`};
   $('teamList').innerHTML=groups.map(g=>{const L=memList().filter(([,m])=>m.team===g.id);
     return `<h2 class="gh">${tTag(g.id)} <span class="sub">${L.length} คน</span></h2>`+(L.length?L.map(one).join(''):'<div class="empty">ยังไม่มีสมาชิก</div>')}).join('')+
     (!curTeam&&orphan.length?'<h2 class="gh">ยังไม่มีฝ่าย</h2>'+orphan.map(one).join(''):'');
@@ -512,7 +517,7 @@ function renderAdmin(){
   $('memAdmin').innerHTML=memList().filter(([,m])=>inTeam(m.team)).map(([id,m])=>`<div class="mrow" data-id="${esc(id)}"><span><span class="nm">${esc(m.nick)}</span> ${tTag(m.team)} <span class="chip h">${esc(roles[m.role]?.name||'-')}</span></span>
     <span class="sub">ชื่อผู้ใช้: <b>${m.username?esc(m.username):'<span class="wait">ยังไม่ตั้ง</span>'}</b>${m.hasPass?'':' · <span class="wait">ยังไม่มีรหัส</span>'}</span>
     <span class="sub hide">${m.email?esc(m.email):'<span class="wait">ไม่มีอีเมล</span>'}</span>
-    <span class="acts"><button class="mini" data-a="edit">แก้ไข</button></span></div>`).join('')||'<div class="empty">ไม่มีสมาชิกในฝ่ายนี้</div>';
+    <span class="acts">${m.email?`<button class="mini" data-a="inv" title="ส่งอีเมลให้กดเข้าแอปและตั้งรหัส">ส่งลิงก์</button>`:''}<button class="mini" data-a="edit">แก้ไข</button></span></div>`).join('')||'<div class="empty">ไม่มีสมาชิกในฝ่ายนี้</div>';
   const sys=can('sys');$('roleSec').hidden=!sys;$('teamSec').hidden=!sys;
   if(!sys)return;
   const R=roleList();
@@ -537,7 +542,14 @@ function openTeam(id){editTeam=id;const t=id?teams[id]:{name:'',color:'#d7141a'}
 $('addTeam').onclick=()=>openTeam(null);
 $('fTeam').addEventListener('submit',async e=>{e.preventDefault();$('dTeam').close();await act('saveTeam',{team:{id:editTeam||'',name:$('tmName').value.trim(),color:$('tmColor').value}},'บันทึกแล้ว')});
 $('tmDel').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อลบจริง';return}$('dTeam').close();await act('deleteTeam',{id:editTeam},'ลบฝ่ายแล้ว')};
-$('memAdmin').addEventListener('click',e=>{const b=e.target.closest('[data-a=edit]');if(b)openMem(b.closest('.mrow').dataset.id)});
+$('memAdmin').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('.mrow').dataset.id;if(b.dataset.a==='edit')openMem(id);if(b.dataset.a==='inv')sendInvite([id])});
+async function sendInvite(ids){
+  const L=ids.map(i=>members[i]).filter(Boolean);if(!L.length){toast('ไม่มีใครที่ต้องส่ง');return}
+  const one=L.length===1;
+  if(!await confirmBox('ส่งลิงก์เข้าแอป',one?`ส่งอีเมลให้ <b>${esc(L[0].nick)}</b> (${esc(L[0].email)})<br>กดลิงก์แล้วตั้งรหัสเข้าแอปได้เลย${L[0].hasPass?'<br><small style="color:var(--mute)">คนนี้มีรหัสแล้ว ลิงก์จะใช้ตั้งรหัสใหม่</small>':''}`:`ส่งอีเมลเชิญให้ <b>${L.length} คน</b> ที่ยังไม่มีรหัส<br><small style="color:var(--mute)">${L.map(m=>esc(m.nick)).join(', ')}</small>`,'ส่ง'))return;
+  await act('invite',{ids:L.map(m=>m.id)},j=>'ส่งแล้ว '+j.sent.length+' คน'+(j.noEmail.length?' · ไม่มีอีเมล: '+j.noEmail.join(', '):'')+(j.over.length?' · โควตาเมลวันนี้หมด: '+j.over.join(', '):''));
+}
+$('invAll').onclick=()=>sendInvite(memList().filter(([id,m])=>id!==me&&!m.hasPass&&m.email).map(([id])=>id));
 function openMem(id){
   editM=id;const m=id?members[id]:{role:'R_MEMBER',team:curTeam||myTeam()};
   $('mHead').textContent=id?'แก้ไข '+m.nick:'เพิ่มสมาชิก';
@@ -610,10 +622,95 @@ function setView(v){if((v==='admin'&&!(can('member.manage')||can('sys')))||(v===
   VIEWS.forEach(k=>$('v-'+k).hidden=k!==v);
   if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);render()}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.includes(h)&&h!==view)setView(h)});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h.startsWith('invite=')){startInvite(decodeURIComponent(h.slice(7)));return}if(h.startsWith('chat=')&&me){chatPeer=decodeURIComponent(h.slice(5));setView('chat');return}if(VIEWS.includes(h)&&h!==view)setView(h)});
 function render(){if(!me)return;renderHead();renderStrip();
-  if(view==='tasks')renderTasks();if(view==='plan')renderPlan();if(view==='days')renderDays();if(view==='buy')renderBuy();if(view==='spon')renderSpon();if(view==='team')renderTeam();if(view==='admin')renderAdmin();
+  if(view==='tasks')renderTasks();if(view==='plan')renderPlan();if(view==='days')renderDays();$('strip').hidden=view==='chat';if(view==='chat')renderChat();if(view==='news')renderNews();if(view==='buy')renderBuy();if(view==='spon')renderSpon();if(view==='team')renderTeam();if(view==='admin')renderAdmin();
   showNextReq()}
+
+/* ---------- ประวัติงานเลยกำหนด ---------- */
+const lateDays=l=>Math.max(1,Math.round((parse(l.doneAt||todayS())-parse(l.due))/864e5));
+function renderLate(){
+  const L=lates.filter(l=>inTeam(l.team));
+  if(!L.length){$('lateBox').innerHTML='';return}
+  const by={};L.forEach(l=>{const k=l.member||'';(by[k]=by[k]||{n:0,open:0,days:0});by[k].n++;by[k].days+=lateDays(l);if(!l.doneAt)by[k].open++});
+  const sum=Object.entries(by).sort((a,b)=>b[1].n-a[1].n||b[1].days-a[1].days).map(([id,x])=>`<span class="lp ${x.open?'o':''}"><b>${esc(id?nick(id):'ยังไม่มีคนรับ')}</b> ${x.n} งาน · รวม ${x.days} วัน</span>`).join('');
+  const rows=L.map(l=>`<div class="lr ${l.doneAt?'':'o'}"><span class="bar2"></span><b>${esc(l.task)}</b><span class="tt">${esc(l.title)}</span><span>${esc(l.member?nick(l.member):'ยังไม่มีคนรับ')}</span>${tTag(l.team)}<span class="sub">กำหนด ${esc(thDate(l.due))}${l.doneAt?' · เสร็จ '+esc(thDate(l.doneAt)):''}</span><b class="ld">${lateDays(l)} วัน</b></div>`).join('');
+  $('lateBox').innerHTML=`<h2 class="gh">งานเลยกำหนด <span class="sub">แดง = ยังไม่เสร็จ · เหลือง = เสร็จช้า</span></h2><div class="lsum">${sum}</div><details class="ldet"><summary>ดูทั้งหมด ${L.length} รายการ</summary>${rows}</details>`;
+}
+
+/* ---------- แชท ---------- */
+const hm=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
+function renderChat(){
+  const last={},unread={};
+  msgs.forEach(m=>{const p=m.from===me?m.to:m.from;last[p]=m;if(m.to===me&&!m.read)unread[p]=(unread[p]||0)+1});
+  const q=cq.trim().toLowerCase();
+  const L=memList().filter(([id,m])=>id!==me&&(!q||(m.nick||'').toLowerCase().includes(q))).sort((a,b)=>((last[b[0]]?.ts||0)-(last[a[0]]?.ts||0))||0);
+  const html=L.map(([id,m])=>`<button class="cp" data-id="${esc(id)}" aria-current="${id===chatPeer}"><span class="nm">${esc(m.nick)} ${tTag(m.team)}</span>${unread[id]?`<span class="bd">${unread[id]}</span>`:'<span></span>'}<span class="last">${last[id]?esc((last[id].from===me?'คุณ: ':'')+last[id].text):'&nbsp;'}</span></button>`).join('')||'<div class="empty">ไม่พบชื่อ</div>';
+  if($('cList').innerHTML!==html)$('cList').innerHTML=html;
+  $('chatBox').classList.toggle('open',!!chatPeer);
+  const p=members[chatPeer];
+  $('cText').disabled=$('cGo').disabled=!p;
+  if(!p){$('cName').textContent='เลือกคนที่จะคุยด้วย';$('cTeam').innerHTML='';return}
+  $('cName').textContent=p.nick;$('cTeam').innerHTML=tTag(p.team);
+  const box=$('cMsgs'),atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<60||box.dataset.peer!==chatPeer;
+  let day='';
+  const mh=msgs.filter(m=>(m.from===me&&m.to===chatPeer)||(m.from===chatPeer&&m.to===me)).map(m=>{const d=new Date(m.ts).toLocaleDateString('th-TH',{day:'numeric',month:'short'});
+    const sep=d!==day?`<div class="cday">${esc(d)}</div>`:'';day=d;
+    return sep+`<div class="msg${m.from===me?' me':''}${m.tmp?' tmp':''}">${esc(m.text)}<small>${hm(m.ts)}${m.from===me&&m.read?' ✓✓':''}</small></div>`}).join('')||'<div class="empty">ยังไม่มีข้อความ ทักไปได้เลย</div>';
+  if(box.innerHTML!==mh)box.innerHTML=mh;
+  if(atEnd)box.scrollTop=box.scrollHeight;box.dataset.peer=chatPeer;
+  if(unread[chatPeer]&&document.visibilityState==='visible'&&!renderChat.marking){
+    renderChat.marking=true;msgs.forEach(m=>{if(m.from===chatPeer&&m.to===me)m.read=true});renderHead();
+    act('chatRead',{peer:chatPeer}).finally(()=>renderChat.marking=false);
+  }
+}
+function openPeer(id){chatPeer=id;renderChat();if(innerWidth>700)$('cText').focus()}
+$('cList').addEventListener('click',e=>{const b=e.target.closest('.cp');if(b)openPeer(b.dataset.id)});
+$('cBack').onclick=()=>{chatPeer=null;renderChat()};
+$('cSearch').addEventListener('input',e=>{cq=e.target.value;renderChat()});
+$('cText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&innerWidth>700){e.preventDefault();$('fChat').requestSubmit()}});
+$('cText').addEventListener('input',e=>{const t=e.target;t.style.height='auto';t.style.height=Math.min(120,t.scrollHeight)+'px'});
+$('fChat').addEventListener('submit',async e=>{e.preventDefault();const text=$('cText').value.trim(),to=chatPeer;if(!text||!to)return;
+  $('cText').value='';$('cText').style.height='';
+  msgs.push({id:'tmp'+Date.now(),from:me,to,text,ts:Date.now(),tmp:true});$('cMsgs').scrollTop=1e9;renderChat();$('cMsgs').scrollTop=1e9;
+  const j=await act('chatSend',{to,text});if(!j){msgs=msgs.filter(m=>!(m.tmp&&m.text===text));$('cText').value=text;renderChat()}});
+
+/* ---------- ประกาศ ---------- */
+function renderNews(){
+  const top=news.reduce((a,x)=>Math.max(a,x.ts),0),seenBefore=newsSeen;
+  if(top>newsSeen){newsSeen=top;try{localStorage.setItem('evr-newsSeen:'+me,newsSeen)}catch(_){}}
+  $('newsList').innerHTML=news.length?news.map(x=>`<div class="news${x.ts>seenBefore&&x.by!==me?' new':''}" data-id="${esc(x.id)}" style="--tc:${x.team&&teams[x.team]?esc(teams[x.team].color):'var(--red)'}"><span class="bar2"></span>
+    <span class="nt">${esc(x.title)}</span><span>${x.by===me||can('sys')?'<button class="mini del" data-a="del">ลบ</button>':''}</span>
+    ${x.body?`<div class="nb">${esc(x.body)}</div>`:''}<div class="nm2">${x.team?tTag(x.team):'<span class="tag" style="--tc:var(--red)">ทุกคน</span>'} · ${esc(nick(x.by))} · ${new Date(x.ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div>`).join(''):'<div class="empty">ยังไม่มีประกาศ</div>';
+  renderHead();
+}
+$('newsList').addEventListener('click',async e=>{const b=e.target.closest('[data-a=del]');if(!b)return;const id=b.closest('.news').dataset.id,x=news.find(y=>y.id===id);
+  if(await confirmBox('ลบประกาศ',`ลบ <b>${esc(x.title)}</b>?`,'ลบ')){news=news.filter(y=>y.id!==id);renderNews();await act('newsDelete',{id},'ลบแล้ว')}});
+$('addNews').onclick=()=>{const all=can('news.all');
+  opts($('nTeam'),[...(all?[['','ทุกคน (ทุกฝ่าย)']]:[]),...teamList().filter(t=>all||t.id===myTeam()).map(t=>[t.id,'ฝ่าย '+t.name])],all?'':myTeam());
+  $('nTitle').value='';$('nBody').value='';$('dNews').showModal()};
+$('fNews').addEventListener('submit',async e=>{e.preventDefault();const team=$('nTeam').value,title=$('nTitle').value.trim(),body=$('nBody').value.trim();if(!title)return;
+  const who=team?'ฝ่าย '+teamName(team):'ทุกคน';
+  if(!await confirmBox('ยืนยันประกาศ',`ประกาศถึง <b>${esc(who)}</b><br>${esc(title)}<br><small style="color:var(--mute)">จะส่งอีเมลแจ้งทุกคนที่มีอีเมล</small>`,'ประกาศ'))return;
+  $('dNews').close();
+  await act('newsPost',{team,title,body},j=>'ประกาศแล้ว'+(j.mailed?' · ส่งเมล '+j.mailed+' คน':'')+(j.notMailed?' · โควตาเมลวันนี้ไม่พอ '+j.notMailed+' คน':''))});
+
+/* ---------- ลิงก์เข้าแอปครั้งแรก ---------- */
+let invTok='';
+async function startInvite(tok){
+  invTok=tok;showApp(false);$('fLogin').hidden=true;$('fInv').hidden=false;$('iErr').hidden=true;$('iGo').disabled=true;
+  try{const j=await call('inviteInfo',{invite:tok});$('invHead').textContent='สวัสดี '+j.nick+' 👋';$('iUser').value=j.username||'';$('iGo').disabled=false;($('iUser').value?$('iPass'):$('iUser')).focus()}
+  catch(e){$('iErr').hidden=false;$('iErr').textContent=e.message;$('fLogin').hidden=false}
+}
+$('fInv').addEventListener('submit',async e=>{e.preventDefault();$('iErr').hidden=true;
+  if($('iPass').value!==$('iPass2').value){$('iErr').hidden=false;$('iErr').textContent='รหัสผ่านสองช่องไม่ตรงกัน';return}
+  $('iGo').disabled=true;$('iGo').textContent='กำลังตั้งรหัส…';
+  try{const j=await call('acceptInvite',{invite:invTok,username:$('iUser').value.trim(),password:$('iPass').value});
+    token=j.token;try{localStorage.setItem('evr-token',token);localStorage.removeItem(SNAP)}catch(_){}
+    $('iPass').value=$('iPass2').value='';$('fInv').hidden=true;$('fLogin').hidden=false;$('lUser').value=j.username;
+    history.replaceState(null,'','#tasks');view='tasks';showApp(true);await sync(true);setView('tasks');toast('ตั้งรหัสเรียบร้อย ชื่อผู้ใช้ของคุณคือ '+j.username)}
+  catch(err){$('iErr').hidden=false;$('iErr').textContent=err.message}
+  finally{$('iGo').disabled=false;$('iGo').textContent='ตั้งรหัสและเข้าแอป'}});
 
 /* ---------- install (PWA) ---------- */
 let deferred=null;
@@ -622,6 +719,9 @@ $('install').onclick=async()=>{if(!deferred)return;deferred.prompt();await defer
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ---------- boot ---------- */
-const h0=location.hash.slice(1);view=VIEWS.includes(h0)?h0:'tasks';
+let h0=location.hash.slice(1);
+if(h0.startsWith('invite=')){startInvite(decodeURIComponent(h0.slice(7)))}else{
+if(h0.startsWith('chat=')){chatPeer=decodeURIComponent(h0.slice(5));h0='chat'}
+view=VIEWS.includes(h0)?h0:'tasks';
 if(token){showApp(true);VIEWS.forEach(k=>$('v-'+k).hidden=k!==view);if(loadSnap())setView(view);sync()}else showApp(false);
-}
+}}
