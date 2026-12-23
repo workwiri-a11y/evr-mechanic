@@ -58,7 +58,7 @@ let lastTouch=0;
 const busy=()=>{const a=document.activeElement;return Date.now()-lastTouch<900||(a&&a.closest&&a.closest('main')&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&a.type!=='button')};
 let needRender=false,rT=null;
 function softRender(){if(busy()){needRender=true;clearTimeout(rT);rT=setTimeout(softRender,400);return}needRender=false;requestAnimationFrame(render)}
-function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.k);toast.k=setTimeout(()=>t.classList.remove('on'),3000)}
+function toast(m,bad){const t=$('toast');t.textContent=m;t.classList.toggle('bad',!!bad);t.classList.add('on');clearTimeout(toast.k);toast.k=setTimeout(()=>t.classList.remove('on'),bad?8000:3000)}
 
 /* ---------- API ---------- */
 async function call(action,payload={},ms=30000){
@@ -75,7 +75,7 @@ async function call(action,payload={},ms=30000){
 }
 /* เขียน: หน้าจอเปลี่ยนทันที บันทึกเบื้องหลัง ข้อมูลล่าสุดกลับมาในคำตอบเดียว */
 let pending=0,wseq=0,sv='',fails=0,pollT=null;
-function net(){const n=$('net');if(!n)return;const q=(typeof outbox!=='undefined'&&outbox.length)||0;n.className='net '+(!navigator.onLine||fails>1?'off':pending||q?'busy':'');n.title=!navigator.onLine||fails>1?'ออฟไลน์ กำลังลองใหม่'+(q?' (รอส่ง '+q+' รายการ)':''):q?'รอส่ง '+q+' รายการ':pending?'กำลังบันทึก…':'อัปเดตล่าสุดแล้ว'}
+function net(){obBar();const n=$('net');if(!n)return;const q=(typeof outbox!=='undefined'&&outbox.length)||0;n.className='net '+(!navigator.onLine||fails>1?'off':pending||q?'busy':'');n.title=!navigator.onLine||fails>1?'ออฟไลน์ กำลังลองใหม่'+(q?' (รอส่ง '+q+' รายการ)':''):q?'รอส่ง '+q+' รายการ':pending?'กำลังบันทึก…':'อัปเดตล่าสุดแล้ว'}
 /* เปลี่ยนข้อมูลบนเครื่องก่อน ให้จอเปลี่ยนทันที (ถ้าหลังบ้านปฏิเสธ จะดึงข้อมูลจริงกลับมาเอง) */
 let tmpN=0;
 function optimistic(a,p){
@@ -102,10 +102,15 @@ function optimistic(a,p){
   return true;
 }
 /* เน็ตหลุด/Google ยุ่ง: ไม่ทิ้งงานที่กด เก็บไว้ในเครื่องแล้วส่งให้เองจนสำเร็จ (ส่งซ้ำก็ไม่เกิดซ้ำ เพราะมีรหัสคำขอ) */
-let outbox=[],flushing=false,obFails=0;
+let outbox=[],flushing=false,obFails=0,obErr='';
 try{outbox=JSON.parse(localStorage.getItem('evr-outbox')||'[]')}catch(_){outbox=[]}
 const saveOutbox=()=>{try{localStorage.setItem('evr-outbox',JSON.stringify(outbox))}catch(_){}};
 const newOid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,9);
+/* มีงานค้างส่ง: บอกให้เห็นชัด ว่าค้างกี่รายการ เพราะอะไร กดส่งใหม่ได้ */
+function obBar(){const b=$('obBar');if(!b)return;const n=(typeof outbox!=='undefined'&&outbox.length)||0;
+  if(!n||!obFails&&!flushing&&n<1){b.hidden=true;return}
+  if(!obFails){b.hidden=true;return}
+  b.hidden=false;$('obTxt').textContent='ยังส่งไม่ได้ '+n+' รายการ'+(obErr?' ('+obErr+')':'')+' แอปจะลองส่งให้เรื่อยๆ'}
 function kickOutbox(d){clearTimeout(kickOutbox.t);kickOutbox.t=setTimeout(flushOutbox,d||0)}
 async function flushOutbox(){
   if(flushing||!outbox.length||!token)return;flushing=true;net();
@@ -113,12 +118,13 @@ async function flushOutbox(){
     while(outbox.length){const it=outbox[0];
       try{const j=await call(it.action,{...it.payload,oid:it.oid,sv:spons?sv:''},45000);outbox.shift();saveOutbox();fails=0;
         if(!outbox.length&&j.s&&!pending){wseq++;apply(j.s)}}
-      catch(e){if(e.net){obFails++;kickOutbox(Math.min(60000,3000*2**Math.min(obFails,4)));return}
-        outbox.shift();saveOutbox();toast('บันทึกไม่สำเร็จ: '+(e.message||''))}
+      catch(e){if(e.net){obFails++;obErr=e.message||'';kickOutbox(Math.min(60000,3000*2**Math.min(obFails,4)));return}
+        outbox.shift();saveOutbox();toast((ACT_L[it.action]||'บันทึก')+'ไม่สำเร็จ: '+(e.message||''),true)}
     }
-    obFails=0;toast('ส่งข้อมูลที่ค้างไว้ครบแล้ว ✓');sync(true);
+    obFails=0;obErr='';toast('ส่งข้อมูลที่ค้างไว้ครบแล้ว ✓');sync(true);
   }finally{flushing=false;net()}
 }
+const ACT_L={setAvail:'บันทึกวันเข้า',setStatus:'เปลี่ยนสถานะงาน',saveMember:'บันทึกสมาชิก',chatSend:'ส่งข้อความ',buyRequest:'ขอซื้อ',saveTask:'บันทึกงาน'};
 async function act(action,payload,ok){
   const oid=newOid();
   pending++;wseq++;net();
@@ -128,8 +134,8 @@ async function act(action,payload,ok){
   try{const j=await call(action,{...payload,oid,sv:spons?sv:''},45000);fails=0;if(ok)toast(typeof ok==='function'?ok(j):ok);
     pending--;wseq++;if(j.s&&!pending&&!outbox.length)apply(j.s);else if(!pending&&!outbox.length)sync(true);return j}
   catch(e){pending--;wseq++;
-    if(e.net&&token){outbox.push({action,payload,oid});saveOutbox();toast('เน็ตไม่เสถียร เก็บไว้ส่งให้อัตโนมัติ ✓');kickOutbox(2000);return {queued:true,assigned:true}}
-    act.err=e.message||'บันทึกไม่สำเร็จ';toast(act.err);if(token)sync(true);return null}
+    if(e.net&&token){obErr=e.message||'';outbox.push({action,payload,oid});saveOutbox();toast('เน็ตไม่เสถียร เก็บไว้ส่งให้อัตโนมัติ ✓');kickOutbox(2000);return {queued:true,assigned:true}}
+    act.err=e.message||'บันทึกไม่สำเร็จ';toast((ACT_L[action]||'บันทึก')+'ไม่สำเร็จ: '+act.err,true);if(token)sync(true);return null}
   finally{net()}
 }
 function apply(j){
@@ -155,6 +161,7 @@ function newMsgs(){const ids=msgs.map(m=>m.id);if(!seenMsg||!me){seenMsg=new Set
   try{navigator.vibrate&&navigator.vibrate([60,30,60])}catch(_){}
   clearTimeout(newMsgs.t);newMsgs.t=setTimeout(hidePop,5000)}
 function hidePop(){const b=$('chatPop');b.classList.remove('on');setTimeout(()=>{if(!b.classList.contains('on'))b.hidden=true},250)}
+$('obGo').onclick=()=>{obFails=Math.max(obFails,1);kickOutbox(0)};
 $('chatPop').addEventListener('click',()=>{const p=$('chatPop').dataset.peer;hidePop();const h='chat='+encodeURIComponent(p);if(location.hash==='#'+h)dispatchEvent(new HashChangeEvent('hashchange'));else location.hash=h});
 function clearNotes(peer){navigator.serviceWorker?.ready.then(reg=>reg.getNotifications(peer?{tag:'chat-'+peer}:{})).then(L=>L&&L.forEach(n=>n.close())).catch(()=>{})}
 function saveSnap(){clearTimeout(saveSnap.k);saveSnap.k=setTimeout(()=>{try{localStorage.setItem(SNAP,JSON.stringify({v:ver,sv,me,perms,allPerms,members:Object.values(members),teams:Object.values(teams),roles:Object.values(roles),purchases:buys,sponsors:spons,push:pushKey,tasks:Object.values(tasks),avail,requests:reqs,messages:msgs,news,late:lates}))}catch(_){}},800)}
