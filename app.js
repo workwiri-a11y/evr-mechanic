@@ -122,7 +122,7 @@ async function act(action,payload,ok){
     pending--;wseq++;if(j.s&&!pending&&!outbox.length)apply(j.s);else if(!pending&&!outbox.length)sync(true);return j}
   catch(e){pending--;wseq++;
     if(e.net&&token){outbox.push({action,payload,oid});saveOutbox();toast('เน็ตไม่เสถียร เก็บไว้ส่งให้อัตโนมัติ ✓');kickOutbox(2000);return {queued:true,assigned:true}}
-    toast(e.message||'บันทึกไม่สำเร็จ');if(token)sync(true);return null}
+    act.err=e.message||'บันทึกไม่สำเร็จ';toast(act.err);if(token)sync(true);return null}
   finally{net()}
 }
 function apply(j){
@@ -595,7 +595,7 @@ $('meTag').onclick=()=>{const m=members[me]||{};$('meHead').textContent=(m.nick|
 $('fMe').addEventListener('submit',async e=>{e.preventDefault();const m=members[me]||{};
   const p={member:{...m,id:me,email:$('meEmail').value.trim(),phone:$('mePhone').value.trim(),line:$('meLine').value.trim()}};
   if($('meNew').value){p.password=$('meNew').value;p.oldPassword=$('meOld').value}
-  $('dMe').close();if(!await act('saveMember',p,()=>'บันทึกแล้ว'))$('dMe').showModal()});
+  $('dMe').close();if(!await act('saveMember',p,()=>'บันทึกแล้ว')){$('dMe').showModal();toast(act.err)}});
 $('logout').onclick=async()=>{$('dMe').close();try{await call('logout')}catch(_){}logoutLocal()};
 
 /* ---------- admin: members, roles, teams ---------- */
@@ -649,7 +649,7 @@ async function sendInvite(ids){
 $('invAll').onclick=()=>sendInvite(memList().filter(([id,m])=>id!==me&&!m.hasPass&&m.email).map(([id])=>id));
 function openMem(id){
   editM=id;const m=id?members[id]:{role:'R_MEMBER',team:curTeam||myTeam()};
-  $('mHead').textContent=id?'แก้ไข '+m.nick:'เพิ่มสมาชิก';
+  $('mHead').textContent=id?'แก้ไข '+m.nick:'เพิ่มสมาชิก';$('mErr').hidden=true;
   $('mNick').value=m.nick||'';$('mUser').value=m.username||'';$('mPass').value='';
   opts($('mTeam'),teamList().map(t=>[t.id,t.name]),m.team||'');
   opts($('mRole'),roleList().filter(r=>can('sys')||!r.perms.includes('sys')||r.id===m.role).map(r=>[r.id,r.name]),m.role||'R_MEMBER');
@@ -708,8 +708,12 @@ $('fImp').addEventListener('submit',async e=>{e.preventDefault();if(!impRows.len
 $('fMem').addEventListener('submit',async e=>{e.preventDefault();
   const p={member:{id:editM||'',nick:$('mNick').value.trim(),username:$('mUser').value.trim(),team:$('mTeam').value,role:$('mRole').disabled?'':$('mRole').value,email:$('mEmail').value.trim(),year:$('mYear').value.trim(),skill:$('mSkill').value.trim(),phone:$('mPhone').value.trim(),line:$('mLine').value.trim()}};
   if($('mPass').value)p.password=$('mPass').value;
+  // เช็กชื่อซ้ำก่อนส่ง บอกในหน้าต่างเลยว่าซ้ำกับใคร (ไม่ต้องรอหลังบ้าน)
+  const un=p.member.username.toLowerCase(),dup=memList().find(([i,m])=>i!==editM&&(m.nick===p.member.nick||(un&&(m.username||'').toLowerCase()===un)));
+  if(dup){const[,d]=dup;memErr(d.nick===p.member.nick?'ชื่อเล่น "'+d.nick+'" มีอยู่แล้ว ('+teamName(d.team)+') ถ้าเป็นคนละคน ใส่ให้ต่างกัน เช่น '+d.nick+'2':'ชื่อผู้ใช้ "'+p.member.username+'" มีคนใช้แล้ว ('+d.nick+')');return}
   if(editM)keepMem.add(editM);const moved=memTeam&&p.member.team!==memTeam;
-  $('dMem').close();if(!await act('saveMember',p,()=>(moved?'ย้าย '+p.member.nick+' ไปฝ่าย '+teamName(p.member.team)+' แล้ว (ดูได้ที่ฝ่ายนั้น)':'บันทึกแล้ว')+(p.password?' ส่งชื่อผู้ใช้กับรหัสให้ '+p.member.nick+' ได้เลย':'')))$('dMem').showModal()});
+  $('dMem').close();if(!await act('saveMember',p,()=>(moved?'ย้าย '+p.member.nick+' ไปฝ่าย '+teamName(p.member.team)+' แล้ว (ดูได้ที่ฝ่ายนั้น)':'บันทึกแล้ว')+(p.password?' ส่งชื่อผู้ใช้กับรหัสให้ '+p.member.nick+' ได้เลย':''))){$('dMem').showModal();memErr('บันทึกไม่สำเร็จ: '+act.err)}});
+function memErr(t){const e=$('mErr');e.textContent=t;e.hidden=false;e.scrollIntoView({block:'nearest'})}
 $('mDel').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อลบจริง';return}
   $('dMem').close();await act('deleteMember',{id:editM},'ลบแล้ว')};
 
