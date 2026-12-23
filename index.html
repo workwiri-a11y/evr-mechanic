@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="EVR">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=41">
+<link rel="stylesheet" href="styles.css?v=42">
 </head>
 <body>
 <div class="login" id="loginView" hidden>
@@ -241,9 +241,25 @@
 <dialog id="dView"><div class="vwrap">
   <h3 id="vHead"></h3>
   <div id="vBody"></div>
+  <div id="vProof"></div>
   <div class="vacts" id="vActs"></div>
+  <div id="vChat" class="vchat" hidden>
+    <div class="k">คุยเรื่องงานนี้</div>
+    <div class="cmsgs" id="vMsgs"></div>
+    <form class="csend" id="fTChat"><button type="button" class="btn cpic" id="vPic" aria-label="ส่งรูป"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg></button><input type="file" id="vFile" accept="image/*" hidden><input id="vText" placeholder="พิมพ์ข้อความ…" autocomplete="off"><button class="btn pri">ส่ง</button></form>
+  </div>
   <div class="dfoot"><button type="button" class="btn" data-close>ปิด</button></div>
 </div></dialog>
+<dialog id="dSubmit"><form id="fSubmit">
+  <h3>ส่งงาน</h3>
+  <p id="sbTask" class="box"></p>
+  <p class="ferr" id="sbErr" role="alert" hidden></p>
+  <div class="nimg-add"><button type="button" class="btn" id="sbImg">📷 แนบรูป</button><button type="button" class="btn" id="sbPdf">📄 แนบ PDF</button>
+    <input type="file" id="sbImgF" accept="image/*" multiple hidden><input type="file" id="sbPdfF" accept="application/pdf,.pdf" multiple hidden></div>
+  <div id="sbFiles" class="nthumbs"></div><p id="sbCount" class="legend"></p>
+  <label>บอกคนตรวจ (ถ้ามี)<textarea id="sbNote" placeholder="เช่น ทำครบแล้ว รอเช็กแรงบิด"></textarea></label>
+  <div class="dfoot"><button type="button" class="btn" data-close>ยกเลิก</button><button type="submit" class="btn pri">ส่งให้ตรวจ</button></div>
+</form></dialog>
 <dialog id="dBack"><form id="fBack">
   <h3>ส่งกลับให้แก้</h3>
   <p id="bkTask" class="box"></p>
@@ -452,7 +468,7 @@
 <div class="toast" id="toast" role="status"></div>
 <div class="obbar" id="obBar" hidden><span id="obTxt"></span><button type="button" class="mini" id="obGo">ส่งเดี๋ยวนี้</button></div>
 <button class="chatpop" id="chatPop" hidden aria-live="polite"></button>
-<script src="config.js?v=41"></script>
-<script src="app.js?v=41"></script>
+<script src="config.js?v=42"></script>
+<script src="app.js?v=42"></script>
 </body>
 </html>

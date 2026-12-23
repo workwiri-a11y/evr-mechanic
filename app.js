@@ -8,6 +8,7 @@ const BUY_ST={pending:'รออนุมัติ',approved:'อนุมัต
 const ST=[['todo','ยังไม่เริ่ม'],['doing','กำลังทำ'],['stuck','ค้าง/รอของ'],['review','รอตรวจ'],['done','เสร็จแล้ว']];
 /* ส่งงานรอตรวจ: ใช้ได้เมื่อหลังบ้านเป็นเวอร์ชัน 31 ขึ้นไป */
 const REV=()=>bv>=31;
+const canDelT=t=>!t||bv<35?true:can('sys')||t.creator===me||t.assigner===me||(!t.creator&&!t.assigner&&canEditT(t.team)&&(!holder(t)||holder(t)===me));
 const canReview=t=>t.status==='review'&&(t.assigner===me||canEditT(t.team));
 const needsReview=t=>REV()&&t.status!=='done'&&(t.assigner&&t.assigner!==me?!(canEditT(t.team)&&holder(t)!==me):!canEditT(t.team));
 const reviewerName=t=>t.assigner&&t.assigner!==holder(t)?nick(t.assigner):'หัวหน้าฝ่าย';
@@ -21,7 +22,7 @@ const API=window.EVR_API_URL||'';
 const POLL=6000,SNAP='evr-snap:'+API;
 
 let token='',ver='',me='',perms=[],allPerms=[];
-const NEED_BV=29;let bv=0;const keepMem=new Set();let memTeam='';let pushKey='',lates=[],msgs=[],news=[],chatPeer=null,cq='',newsSeen=0;
+let tchat=[];const NEED_BV=29;let bv=0;const keepMem=new Set();let memTeam='';let pushKey='',lates=[],msgs=[],news=[],chatPeer=null,cq='',newsSeen=0;
 let members={},tasks={},avail={},reqs=[],buys=[],teams={},roles={},spons=null,sfilter='open',sq='',editS=null;
 let view='news',filter='all',bfilter='open',weekOff=0,planOff=0,editT=null,editM=null,handT=null,curReq=null,editB=null,editTeam=null,editRole=null,curTeam=null;
 const seen=new Set();
@@ -145,7 +146,7 @@ function apply(j){
   if(j.spSame&&spons){}else{spons=j.sponsors||null;sv=spons?j.sv||'':''}
   if(curTeam==null||(curTeam&&!teams[curTeam]))curTeam=myTeam();
   tasks={};j.tasks.forEach(t=>tasks[t.id]=t);
-  avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];newMsgs();news=j.news||[];lates=j.late||[];if(j.push)pushKey=j.push;bv=j.bv||0;if(j.sheet){$('sheetLink').href=j.sheet;$('sheetLink').hidden=false}
+  avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];newMsgs();tchat=j.taskChat||tchat||[];if(typeof renderTChat==='function'&&$('dView').open)renderTChat();news=j.news||[];lates=j.late||[];if(j.push)pushKey=j.push;bv=j.bv||0;if(j.sheet){$('sheetLink').href=j.sheet;$('sheetLink').hidden=false}
   if(!newsSeen){try{newsSeen=Number(localStorage.getItem('evr-newsSeen:'+me))||0}catch(_){}if(!newsSeen){newsSeen=Date.now();try{localStorage.setItem('evr-newsSeen:'+me,newsSeen)}catch(_){}}}
   if(!$('appView').hidden)softRender();
   saveSnap();if(!pushCheck.done){pushCheck.done=true;setTimeout(pushCheck,1500)}
@@ -164,7 +165,7 @@ function hidePop(){const b=$('chatPop');b.classList.remove('on');setTimeout(()=>
 $('obGo').onclick=()=>{obFails=Math.max(obFails,1);kickOutbox(0)};
 $('chatPop').addEventListener('click',()=>{const p=$('chatPop').dataset.peer;hidePop();const h='chat='+encodeURIComponent(p);if(location.hash==='#'+h)dispatchEvent(new HashChangeEvent('hashchange'));else location.hash=h});
 function clearNotes(peer){navigator.serviceWorker?.ready.then(reg=>reg.getNotifications(peer?{tag:'chat-'+peer}:{})).then(L=>L&&L.forEach(n=>n.close())).catch(()=>{})}
-function saveSnap(){clearTimeout(saveSnap.k);saveSnap.k=setTimeout(()=>{try{localStorage.setItem(SNAP,JSON.stringify({v:ver,sv,me,perms,allPerms,members:Object.values(members),teams:Object.values(teams),roles:Object.values(roles),purchases:buys,sponsors:spons,push:pushKey,tasks:Object.values(tasks),avail,requests:reqs,messages:msgs,news,late:lates}))}catch(_){}},800)}
+function saveSnap(){clearTimeout(saveSnap.k);saveSnap.k=setTimeout(()=>{try{localStorage.setItem(SNAP,JSON.stringify({v:ver,sv,me,perms,allPerms,members:Object.values(members),teams:Object.values(teams),roles:Object.values(roles),purchases:buys,sponsors:spons,push:pushKey,tasks:Object.values(tasks),avail,requests:reqs,messages:msgs,taskChat:tchat,news,late:lates}))}catch(_){}},800)}
 function loadSnap(){try{const j=JSON.parse(localStorage.getItem(SNAP)||'null');if(j&&j.members){apply(j);sv=j.sv||'';return true}}catch(_){}return false}
 let syncing=false,again=false,lastOk=0;
 async function sync(force){
@@ -260,6 +261,7 @@ function rowHTML(id,t){
   const st=`<span class="stw"><select class="st ${t.status||'todo'}" data-a="st" aria-label="สถานะ" ${canStatus(t)?'':'disabled'}>${ST.filter(([k])=>k!=='review'||t.status==='review').map(([k,l])=>`<option value="${k}" ${(t.status||'todo')===k?'selected':''}>${l}</option>`).join('')}</select></span>`;
   let acts='';
   if(canReview(t))acts+='<button class="mini pri" data-a="pass">ผ่าน ✓</button><button class="mini" data-a="back">ส่งกลับแก้</button>';
+  else if(bv>=35&&t.status!=='done'&&t.status!=='review'&&holder(t)===me&&needsReview(t))acts+='<button class="mini pri" data-a="submit">ส่งงาน</button>';
   if(t.status!=='done'){
     if(!h&&!t.pendingTo&&can('task.take'))acts+='<button class="mini yel" data-a="take">รับงาน</button>';
     if(canAssignT(t.team)&&!h&&!t.pendingTo)acts+='<button class="mini" data-a="assign">สั่งงาน</button>';
@@ -292,11 +294,14 @@ async function rowAction(a,id,el){
   const t=tasks[id];
   if(a==='st'){let s=el.value;if(t.status===s)return;
     if(s==='review'&&!REV()){el.value=t.status||'todo';return}
-    if((s==='done'||s==='review')&&needsReview(t)){s='review';t.status='review';t.reviewNote='';el.value='review';el.className='st review';
+    if((s==='done'||s==='review')&&needsReview(t)){
+      if(bv>=35){el.value=t.status||'todo';openSubmit(id);return}
+      s='review';t.status='review';t.reviewNote='';el.value='review';el.className='st review';
       await act('setStatus',{id,status:'done'},'ส่งให้ '+reviewerName(t)+' ตรวจแล้ว');return}
     if(s==='review')s='done';t.status=s;await act('setStatus',{id,status:s},s==='done'?id+' เสร็จแล้ว':null)}
   if(a==='pass')await act('review',{id,ok:true},id+' ผ่านการตรวจ ✓');
   if(a==='back')openBack(id);
+  if(a==='submit')openSubmit(id);
   if(a==='take'&&await confirmBox('ยืนยันรับงาน',`รับงาน <b>${esc(id)}</b><br>${esc(t.title)}<br>เป็นของคุณ?`,'รับงาน'))await act('take',{id},'รับ '+id+' แล้ว');
   if(a==='assign')openTask(id,true);
   if(a==='hand')openHand(id);
@@ -317,8 +322,29 @@ function openView(id){const t=tasks[id];if(!t)return;handT=id;const p=t.prio||3,
     L('ต้องส่ง',t.due?esc(thDate(t.due))+(t.status!=='done'&&left!=null?(left<0?` <b class="bad">เลย ${-left} วัน</b>`:left===0?' <b>วันนี้</b>':` (อีก ${left} วัน)`):''):'')+
     L('ต้องรอ',b?esc(b+' '+(tasks[b]?.title||'')):'')+
     L('หมายเหตุ',t.note?`<span style="white-space:pre-wrap">${esc(t.note)}</span>`:'');
+  const pf=(t.proof?String(t.proof).split(','):[]).map(x=>x.split('|'));
+  H('vProof').v=pf.length?'<div class="k">หลักฐานที่ส่ง</div><div class="pfl">'+pf.map(([fid,k])=>k==='pdf'?`<button type="button" class="pdf" data-pdf="${esc(fid)}">📄 PDF</button>`:`<img class="cimg" data-k="task" data-img="${esc(fid)}" ${imgCache.get(fid)?`src="${imgCache.get(fid)}"`:''} alt="หลักฐาน">`).join('')+'</div>':'';
   const row=document.createElement('div');row.innerHTML=rowHTML(id,t);const acts=row.querySelector('.acts');
-  H('vActs').v=acts?acts.innerHTML:'';$('dView').showModal()}
+  let ah=acts?acts.innerHTML:'';if(bv>=35&&needsReview(t)&&t.status!=='review'&&t.status!=='done'&&canStatus(t)&&!ah.includes('data-a="submit"'))ah='<button class="mini pri" data-a="submit">ส่งงาน</button>'+ah;
+  H('vActs').v=ah;
+  const inChat=bv>=35&&([holder(t),t.helper,t.pendingTo,t.assigner,t.creator].includes(me)||canEditT(t.team));$('vChat').hidden=!inChat;if(inChat)renderTChat();
+  if(!$('dView').open)$('dView').showModal();clearTimeout(loadImgs.t);loadImgs.t=setTimeout(loadImgs,60)}
+function renderTChat(){const id=handT;if(!id)return;const box=$('vMsgs'),atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<40;
+  const L=tchat.filter(m=>m.task===id);
+  const html=L.map(m=>`<div class="msg${m.from===me?' me':''}${m.tmp?' tmp':''}${m.img?' pic':''}">${m.from!==me?`<b class="who">${esc(nick(m.from))}</b>`:''}${m.img?`<img class="cimg" data-k="task" data-img="${esc(m.img)}" ${m.local||imgCache.get(m.img)?`src="${m.local||imgCache.get(m.img)}"`:''} alt="รูปภาพ">`:''}${esc(m.text||'')}<small>${hm(m.ts)}</small></div>`).join('')||'<div class="empty">ยังไม่มีข้อความ คุยเรื่องงานนี้ได้ที่นี่</div>';
+  if(box.innerHTML!==html)box.innerHTML=html;if(atEnd||!box.dataset.t||box.dataset.t!==id)box.scrollTop=box.scrollHeight;box.dataset.t=id;clearTimeout(loadImgs.t);loadImgs.t=setTimeout(loadImgs,60)}
+$('fTChat').addEventListener('submit',async e=>{e.preventDefault();const text=$('vText').value.trim(),task=handT;if(!text||!task)return;$('vText').value='';
+  const tmp={id:'tmp'+Date.now(),task,from:me,text,ts:Date.now(),tmp:true};tchat.push(tmp);renderTChat();$('vMsgs').scrollTop=1e9;
+  if(!await act('taskChat',{task,text})){tchat=tchat.filter(m=>m!==tmp);$('vText').value=text;renderTChat()}});
+$('vPic').onclick=()=>$('vFile').click();
+$('vFile').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';const task=handT;if(!f||!task)return;let data;try{data=await shrink(f)}catch(_){toast('เปิดรูปนี้ไม่ได้',true);return}
+  const tmp={id:'tmp'+Date.now(),task,from:me,text:'',img:'local',local:data,ts:Date.now(),tmp:true};tchat.push(tmp);renderTChat();$('vMsgs').scrollTop=1e9;
+  const j=await act('taskChat',{task,text:'',img:data});if(j&&j.img){imgCache.set(j.img,data);renderTChat()}else if(!j){tchat=tchat.filter(m=>m!==tmp);renderTChat()}});
+$('dView').addEventListener('click',async e=>{const im=e.target.closest('img.cimg[src]');if(im){$('imgBig').src=im.src;$('dImg').showModal();return}
+  const p=e.target.closest('[data-pdf]');if(!p)return;p.disabled=true;p.textContent='กำลังเปิด…';const w=window.open('','_blank');
+  try{const j=await call('taskFile',{img:p.dataset.pdf},60000);const bin=atob(j.data.split(',')[1]),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    const url=URL.createObjectURL(new Blob([u8],{type:'application/pdf'}));if(w)w.location.href=url;else{const a=document.createElement('a');a.href=url;a.download=j.name||'file.pdf';a.click()}}
+  catch(err){if(w)w.close();toast('เปิดไฟล์ไม่ได้: '+err.message,true)}finally{p.disabled=false;p.textContent='📄 PDF'}});
 $('vActs').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;const id=handT;$('dView').close();rowAction(b.dataset.a,id,b)});
 ['taskList','noDate'].forEach(k=>{$(k).addEventListener('click',e=>{if(!e.target.closest('button,select,a,input,label')){const r=e.target.closest('.row[data-id]');if(r){openView(r.dataset.id);return}}const b=e.target.closest('button[data-a]');if(b)rowAction(b.dataset.a,b.closest('.row').dataset.id,b)});
   $(k).addEventListener('change',e=>{const s=e.target.closest('select[data-a=st]');if(s)rowAction('st',s.closest('.row').dataset.id,s)})});
@@ -330,6 +356,20 @@ async function assignTo(id,to){
   if(to&&to!==me&&!await confirmBox('ยืนยันสั่งงาน',`สั่งงาน <b>${esc(id)}</b> ${esc(t?.title||'')}<br>ให้ <b>${esc(nick(to))}</b>?<br><small style="color:var(--mute)">${esc(nick(to))} ต้องกดรับก่อน งานจึงจะเป็นของเขา</small>`,'สั่งงาน'))return;
   await act('assign',{id,to},j=>to&&to!==me?mailMsg(j,to):'บันทึกแล้ว');
 }
+/* ส่งงาน: ต้องมีรูปอย่างน้อย 1 รูป แนบ PDF ได้ */
+const subFiles=[];
+function openSubmit(id){handT=id;const t=tasks[id];$('sbTask').textContent=id+' '+t.title;$('sbNote').value='';subFiles.length=0;renderSub();$('sbErr').hidden=true;$('dSubmit').showModal()}
+function renderSub(){H('sbFiles').v=subFiles.map((f,i)=>`<span class="nth">${f.kind==='img'?`<img src="${f.data}" alt="">`:`<span class="pdf">PDF<small>${esc(f.name.slice(0,14))}</small></span>`}<button type="button" data-i="${i}" aria-label="เอาออก">×</button></span>`).join('');
+  const n=subFiles.filter(f=>f.kind==='img').length;$('sbCount').textContent=n?'รูป '+n+' · PDF '+(subFiles.length-n):'ยังไม่มีรูป (ต้องมีอย่างน้อย 1 รูป)'}
+const readURL=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
+$('sbImg').onclick=()=>$('sbImgF').click();$('sbPdf').onclick=()=>$('sbPdfF').click();
+$('sbImgF').addEventListener('change',async e=>{for(const f of [...e.target.files]){if(subFiles.length>=10)break;try{subFiles.push({kind:'img',name:f.name,data:await shrink(f)})}catch(_){toast('เปิดรูปนี้ไม่ได้',true)}}e.target.value='';renderSub()});
+$('sbPdfF').addEventListener('change',async e=>{for(const f of [...e.target.files]){if(subFiles.length>=10)break;if(f.size>10*1024*1024){toast(f.name+' ใหญ่เกิน 10 MB',true);continue}subFiles.push({kind:'pdf',name:f.name,data:(await readURL(f)).replace(/^data:[^;]*;/,'data:application/pdf;')})}e.target.value='';renderSub()});
+$('sbFiles').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;subFiles.splice(+b.dataset.i,1);renderSub()});
+$('fSubmit').addEventListener('submit',async e=>{e.preventDefault();if(!subFiles.some(f=>f.kind==='img')){$('sbErr').textContent='ต้องแนบรูปอย่างน้อย 1 รูปก่อนส่งงาน';$('sbErr').hidden=false;return}
+  const id=handT,t=tasks[id],files=subFiles.map(f=>({data:f.data,name:f.name})),note=$('sbNote').value.trim();$('dSubmit').close();
+  const prev=t.status;t.status='review';t.reviewNote='';render();
+  if(!await act('setStatus',{id,status:'done',files,note},'ส่งงานให้ '+reviewerName(t)+' ตรวจแล้ว')){t.status=prev;render()}});
 function openBack(id){handT=id;const t=tasks[id];$('bkTask').textContent=id+' '+t.title+(holder(t)?' · '+nick(holder(t)):'');$('bkNote').value='';$('dBack').showModal()}
 $('fBack').addEventListener('submit',async e=>{e.preventDefault();const note=$('bkNote').value.trim();$('dBack').close();
   await act('review',{id:handT,ok:false,note},'ส่งกลับให้ '+nick(holder(tasks[handT]))+' แก้แล้ว')});
@@ -377,7 +417,7 @@ function openTask(id,assign){
   opts($('tOwner'),ms,t.pendingTo||t.owner||'','ยังไม่มีคนรับ');$('tOwner').disabled=!canAssignT(tm);opts($('tHelper'),ms,t.helper||'','ไม่มี');
   opts($('tAfter'),taskList().filter(([i])=>i!==id).map(([i,x])=>[i,i+' '+x.title.slice(0,40)]),t.after||'','ไม่ต้องรอ');
   $('tDue').value=t.due||'';$('tStart').value=t.start||'';$('tNote').value=t.note||'';
-  $('tDel').hidden=!id;$('tDel').textContent='ลบงาน';delete $('tDel').dataset.sure;
+  $('tDel').hidden=!id||!canDelT(tasks[id]);$('tDel').textContent='ลบงาน';delete $('tDel').dataset.sure;
   clashNote();$('dTask').showModal();if(assign)$('tOwner').focus();
 }
 $('addTask').onclick=()=>openTask(null);
@@ -773,7 +813,7 @@ $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)s
 $('bnav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v==='more')$('dMore').showModal();else setView(b.dataset.v)});
 $('dMore').addEventListener('close',()=>{const v=$('dMore').returnValue;$('dMore').returnValue='';if(!v)return;if(v==='inbox')$('inboxBtn').click();else if(v==='me')$('meTag').click();else setView(v)});
 $('dMore').addEventListener('click',e=>{if(e.target===$('dMore'))$('dMore').close()});
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h.startsWith('invite=')){startInvite(decodeURIComponent(h.slice(7)));return}if(h.startsWith('chat=')&&me){chatPeer=decodeURIComponent(h.slice(5));setView('chat');return}if(VIEWS.includes(h)&&h!==view)setView(h)});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h.startsWith('invite=')){startInvite(decodeURIComponent(h.slice(7)));return}if(h.startsWith('chat=')&&me){chatPeer=decodeURIComponent(h.slice(5));setView('chat');return}if(h.startsWith('task=')&&me){const id=decodeURIComponent(h.slice(5));setView('tasks');history.replaceState(null,'','#tasks');setTimeout(()=>openView(id),50);return}if(VIEWS.includes(h)&&h!==view)setView(h)});
 function render(){if(!me)return;renderHead();renderStrip();
   if(view==='tasks')renderTasks();if(view==='plan')renderPlan();if(view==='days')renderDays();$('strip').hidden=view==='chat'||view==='news';if(view==='chat')renderChat();if(view==='news')renderNews();if(view==='buy')renderBuy();if(view==='spon')renderSpon();if(view==='team')renderTeam();if(view==='admin')renderAdmin();
   showNextReq()}
@@ -825,7 +865,7 @@ $('cText').addEventListener('input',e=>{const t=e.target;t.style.height='auto';t
 /* รูปในแชท: ย่อในเครื่องก่อนส่ง เก็บไว้ในเครื่องเพื่อเปิดซ้ำได้ทันที */
 const imgCache=new Map(),imgLoading=new Set();
 async function loadImgs(){
-  for(const el of document.querySelectorAll('img.cimg[data-img]:not([src])')){const id=el.dataset.img,act0=el.dataset.k==='news'?'newsImg':'chatImg';if(!id||id==='local'||imgLoading.has(id))continue;imgLoading.add(id);
+  for(const el of document.querySelectorAll('img.cimg[data-img]:not([src])')){const id=el.dataset.img,act0=el.dataset.k==='news'?'newsImg':el.dataset.k==='task'?'taskFile':'chatImg';if(!id||id==='local'||imgLoading.has(id))continue;imgLoading.add(id);
     (async()=>{let d=imgCache.get(id);
       if(!d){try{const c=await caches.open('evr-img');const r=await c.match('img-'+id);if(r)d=await r.text()}catch(_){}}
       if(!d){try{d=(await call(act0,{img:id},45000)).data;try{(await caches.open('evr-img')).put('img-'+id,new Response(d)).catch(()=>{})}catch(_){}}catch(_){}}
@@ -958,6 +998,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 let h0=location.hash.slice(1);
 if(h0.startsWith('invite=')){startInvite(decodeURIComponent(h0.slice(7)))}else{
 if(h0.startsWith('chat=')){chatPeer=decodeURIComponent(h0.slice(5));h0='chat'}
+if(h0.startsWith('task=')){const id=decodeURIComponent(h0.slice(5));h0='tasks';history.replaceState(null,'','#tasks');setTimeout(()=>{if(tasks[id])openView(id)},900)}
 view=VIEWS.includes(h0)?h0:'news';
 try{const u=sessionStorage.getItem('evr-upd');if(u!=null){sessionStorage.removeItem('evr-upd');setTimeout(()=>{scrollTo(0,+u||0);toast('อัปเดตแอปเป็นเวอร์ชันใหม่แล้ว ✓')},300)}}catch(_){}
 if(token){showApp(true);VIEWS.forEach(k=>$('v-'+k).hidden=k!==view);if(loadSnap())setView(view);if(outbox.length)kickOutbox(800);else sync()}else showApp(false);
