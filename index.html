@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="EVR">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=44">
+<link rel="stylesheet" href="styles.css?v=45">
 </head>
 <body>
 <div class="login" id="loginView" hidden>
@@ -328,6 +328,11 @@
     <label>รหัสผ่านใหม่<input id="meNew" type="password" autocomplete="new-password"></label>
   </div>
   <p class="legend" id="pushStat"></p>
+  <fieldset id="repBox" class="rep" hidden><legend>📄 โหลดรายงาน PDF</legend>
+    <div class="row2"><label>ตั้งแต่วันที่<input type="date" id="repFrom"></label><label>ถึงวันที่<input type="date" id="repTo"></label></div>
+    <div class="rbtns"><button type="button" class="btn" id="repLog">🗂 log ทั้งหมด</button><button type="button" class="btn" id="repBuy">🛒 ขอซื้อ+อนุมัติ</button></div>
+    <small>ไม่ใส่วันที่ = ทั้งหมดตั้งแต่เริ่มใช้</small>
+  </fieldset>
   <div class="dfoot">
     <button type="button" class="btn" id="pushTest">🔔 ทดสอบแจ้งเตือน</button>
     <button type="button" class="btn danger" id="logout">ออกจากระบบ</button>
@@ -481,7 +486,7 @@
 <div class="toast" id="toast" role="status"></div>
 <div class="obbar" id="obBar" hidden><span id="obTxt"></span><button type="button" class="mini" id="obGo">ส่งเดี๋ยวนี้</button></div>
 <button class="chatpop" id="chatPop" hidden aria-live="polite"></button>
-<script src="config.js?v=44"></script>
-<script src="app.js?v=44"></script>
+<script src="config.js?v=45"></script>
+<script src="app.js?v=45"></script>
 </body>
 </html>

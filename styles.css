@@ -375,3 +375,5 @@ fieldset.seg label{display:inline-flex;align-items:center;gap:6px;border:1px sol
 fieldset.seg input{accent-color:var(--red);margin:0}
 fieldset.seg label:has(input:checked){background:var(--redbg);border-color:var(--red);color:var(--red2)}
 fieldset.seg input[type=radio]{width:18px;height:18px;min-height:0;padding:0;flex:none;border:0}fieldset.seg label{white-space:nowrap}
+
+fieldset.rep{border:1px solid #eee;border-radius:10px;padding:8px 10px;margin:8px 0}fieldset.rep legend{font-weight:700;color:#d7141a;padding:0 4px}.rbtns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.rbtns .btn{flex:1}

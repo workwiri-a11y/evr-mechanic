@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PARTS=['มอเตอร์/เครื่องยนต์','ไฟฟ้า/แบต','ช่วงล่าง','เบรก','ระบบส่งกำลัง','พวงมาลัย','เฟรม/ตัวถัง','ล้อ/ยาง','เครื่องมือ/อู่','เอกสาร','ติดต่อสปอนเซอร์','บัญชี/งบ','อื่นๆ'];
 const SKILLS=['ทั่วไป','มอเตอร์/เครื่องยนต์','ไฟฟ้า/แบต','ช่วงล่าง','เบรก','ระบบส่งกำลัง','เฟรม/ตัวถัง','งานเชื่อม/กลึง','CAD/ออกแบบ','วงจร/โปรแกรม','บัญชี/งบประมาณ','ประสานงาน/สปอนเซอร์'];
-const PERM_L={'task.view_all':'เห็นงานของทุกฝ่าย','task.take':'กดรับงานเองได้','task.edit_team':'เพิ่ม แก้ ลบงานในฝ่ายตัวเอง','task.assign_team':'สั่งงานในฝ่ายตัวเอง','task.edit_all':'เพิ่ม แก้ ลบงานทุกฝ่าย','task.assign_all':'สั่งงานทุกฝ่าย','avail.edit_others':'แก้วันเข้าของคนอื่น','buy.request':'ส่งคำขอซื้อ','buy.view_all':'ดูคำขอซื้อทุกฝ่าย','buy.manage':'อนุมัติและอัปเดตการซื้อ (ได้รับแจ้งเตือน)','spon.view':'ดูข้อมูลสปอนเซอร์','spon.edit':'เพิ่ม แก้ ลบข้อมูลสปอนเซอร์ (ฝ่าย Sponsor ได้เองอัตโนมัติ)','news.team':'ประกาศข่าวถึงคนในฝ่ายตัวเอง','news.all':'ประกาศข่าวถึงทุกคน/ทุกฝ่าย','member.manage':'จัดการสมาชิก ชื่อผู้ใช้ รหัส ฝ่าย บทบาท','sys':'ผู้ดูแลระบบ (ทำได้ทุกอย่าง)'};
+const PERM_L={'task.view_all':'เห็นงานของทุกฝ่าย','task.take':'กดรับงานเองได้','task.edit_team':'เพิ่ม แก้ ลบงานในฝ่ายตัวเอง','task.assign_team':'สั่งงานในฝ่ายตัวเอง','task.edit_all':'เพิ่ม แก้ ลบงานทุกฝ่าย','task.assign_all':'สั่งงานทุกฝ่าย','avail.edit_others':'แก้วันเข้าของคนอื่น','buy.request':'ส่งคำขอซื้อ','buy.view_all':'ดูคำขอซื้อทุกฝ่าย','buy.manage':'อนุมัติและอัปเดตการซื้อ (ได้รับแจ้งเตือน)','spon.view':'ดูข้อมูลสปอนเซอร์','spon.edit':'เพิ่ม แก้ ลบข้อมูลสปอนเซอร์ (ฝ่าย Sponsor ได้เองอัตโนมัติ)','news.team':'ประกาศข่าวถึงคนในฝ่ายตัวเอง','news.all':'ประกาศข่าวถึงทุกคน/ทุกฝ่าย','member.manage':'จัดการสมาชิก ชื่อผู้ใช้ รหัส ฝ่าย บทบาท','buy.big':'ได้รับแจ้งเตือนเมื่อมีคนขอซื้อเกิน 500 บาท (อาจารย์)','report.view':'โหลดรายงาน PDF (ทุกการกระทำ, ขอซื้อและการอนุมัติ)','sys':'ผู้ดูแลระบบ (ทำได้ทุกอย่าง)'};
 const BUY_ST={pending:'รออนุมัติ',approved:'อนุมัติแล้ว',rejected:'ไม่อนุมัติ',ordered:'สั่งซื้อแล้ว',received:'ได้ของแล้ว',cancelled:'ยกเลิก'};
 const ST=[['todo','ยังไม่เริ่ม'],['doing','กำลังทำ'],['stuck','ค้าง/รอของ'],['review','รอตรวจ'],['done','เสร็จแล้ว']];
 /* ส่งงานรอตรวจ: ใช้ได้เมื่อหลังบ้านเป็นเวอร์ชัน 31 ขึ้นไป */
@@ -701,7 +701,7 @@ function parseCSV(t){const out=[];let row=[],c='',q=false;t=t.replace(/^\ufeff/,
 
 /* ---------- my profile ---------- */
 let mePhoto=null;
-$('meTag').onclick=()=>{const m=members[me]||{};mePhoto=null;$('meProf').hidden=bv<36;$('meFull').value=m.fullname||'';$('mePos').value=m.position||'';$('meYear').value=m.year||'';$('meSkill').value=m.skill||'';$('meBio').value=m.bio||'';
+$('meTag').onclick=()=>{const m=members[me]||{};mePhoto=null;$('repBox').hidden=!(bv>=38&&can('report.view'));$('meProf').hidden=bv<36;$('meFull').value=m.fullname||'';$('mePos').value=m.position||'';$('meYear').value=m.year||'';$('meSkill').value=m.skill||'';$('meBio').value=m.bio||'';
   H('mePic').v=avHTML(me,'huge');kickPhotos();$('meHead').textContent=(m.nick||'')+(teams[m.team]?' · '+teams[m.team].name:'');$('meEmail').value=m.email||'';$('mePhone').value=m.phone||'';$('meLine').value=m.line||'';$('meOld').value='';$('meNew').value='';pushStatus();$('dMe').showModal()};
 $('fMe').addEventListener('submit',async e=>{e.preventDefault();const m=members[me]||{};
   const p={member:{...m,id:me,email:$('meEmail').value.trim(),phone:$('mePhone').value.trim(),line:$('meLine').value.trim()}};
@@ -1049,4 +1049,14 @@ if(h0.startsWith('task=')){const id=decodeURIComponent(h0.slice(5));h0='tasks';h
 view=VIEWS.includes(h0)?h0:'news';
 try{const u=sessionStorage.getItem('evr-upd');if(u!=null){sessionStorage.removeItem('evr-upd');setTimeout(()=>{scrollTo(0,+u||0);toast('อัปเดตแอปเป็นเวอร์ชันใหม่แล้ว ✓')},300)}}catch(_){}
 if(token){showApp(true);VIEWS.forEach(k=>$('v-'+k).hidden=k!==view);if(loadSnap())setView(view);if(outbox.length)kickOutbox(800);else sync()}else showApp(false);
-}}
+}
+/* รายงาน PDF: log ทุกการกระทำ / ขอซื้อ+การอนุมัติ ย้อนหลังได้ */
+async function getReport(kind,btn){const old=btn.textContent;btn.disabled=true;btn.textContent='กำลังทำ PDF…';
+  try{const j=await call('report',{kind,from:$('repFrom').value,to:$('repTo').value},90000);
+    const bin=atob(j.data.split(',')[1]),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    const url=URL.createObjectURL(new Blob([u8],{type:'application/pdf'})),a=document.createElement('a');
+    a.href=url;a.download=j.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('โหลด '+j.name+' แล้ว')}
+  catch(e){toast(e.message,1)}finally{btn.disabled=false;btn.textContent=old}}
+$('repLog').onclick=e=>getReport('log',e.currentTarget);
+$('repBuy').onclick=e=>getReport('buy',e.currentTarget);
+}
