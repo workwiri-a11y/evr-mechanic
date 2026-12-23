@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="EVR">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=36">
+<link rel="stylesheet" href="styles.css?v=37">
 </head>
 <body>
 <div class="login" id="loginView" hidden>
@@ -196,9 +196,14 @@
 <dialog id="dNews"><form id="fNews">
   <h3>ประกาศข่าวสาร</h3>
   <label>ส่งถึง<select id="nTeam"></select></label>
+  <div id="nPick" class="pick" hidden>
+    <input id="nSearch" placeholder="ค้นหาชื่อหรือฝ่าย" autocomplete="off">
+    <div id="nPeople" class="people"></div>
+    <p id="nCount" class="legend"></p>
+  </div>
   <label>หัวข้อ<input id="nTitle" required maxlength="200"></label>
   <label>รายละเอียด<textarea id="nBody" rows="5"></textarea></label>
-  <p class="legend">ทุกคนที่ได้รับจะเห็นในแอปและได้อีเมลด้วย</p>
+  <p class="legend">คนที่ได้รับจะเห็นในแอป ได้แจ้งเตือน และได้อีเมลด้วย</p>
   <div class="dfoot"><button type="button" class="btn" data-close>ยกเลิก</button><button type="submit" class="btn pri">ประกาศ</button></div>
 </form></dialog>
 <dialog id="dTask"><form id="fTask">
@@ -438,7 +443,7 @@
 
 <div class="toast" id="toast" role="status"></div>
 <button class="chatpop" id="chatPop" hidden aria-live="polite"></button>
-<script src="config.js?v=36"></script>
-<script src="app.js?v=36"></script>
+<script src="config.js?v=37"></script>
+<script src="app.js?v=37"></script>
 </body>
 </html>
