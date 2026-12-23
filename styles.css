@@ -299,3 +299,7 @@ button,.btn,.mini,.f,.cp{-webkit-tap-highlight-color:transparent;touch-action:ma
 
 .ferr{background:#fdecec;color:#b00000;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-weight:600;font-size:14px}
 dialog .toast,.toast{z-index:2147483647}
+
+.st.review{background:var(--yel,#ffd400);color:#111;border-color:#e0b800;font-weight:700}
+.ttl small.fix{color:#c00000;font-weight:700}
+#filters .badge{background:#d62828;color:#fff;border-radius:9px;padding:0 6px;font-size:12px}

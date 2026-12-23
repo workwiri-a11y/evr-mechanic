@@ -5,7 +5,11 @@ const PARTS=['มอเตอร์/เครื่องยนต์','ไฟ�
 const SKILLS=['ทั่วไป','มอเตอร์/เครื่องยนต์','ไฟฟ้า/แบต','ช่วงล่าง','เบรก','ระบบส่งกำลัง','เฟรม/ตัวถัง','งานเชื่อม/กลึง','CAD/ออกแบบ','วงจร/โปรแกรม','บัญชี/งบประมาณ','ประสานงาน/สปอนเซอร์'];
 const PERM_L={'task.view_all':'เห็นงานของทุกฝ่าย','task.take':'กดรับงานเองได้','task.edit_team':'เพิ่ม แก้ ลบงานในฝ่ายตัวเอง','task.assign_team':'สั่งงานในฝ่ายตัวเอง','task.edit_all':'เพิ่ม แก้ ลบงานทุกฝ่าย','task.assign_all':'สั่งงานทุกฝ่าย','avail.edit_others':'แก้วันเข้าของคนอื่น','buy.request':'ส่งคำขอซื้อ','buy.view_all':'ดูคำขอซื้อทุกฝ่าย','buy.manage':'อนุมัติและอัปเดตการซื้อ (ได้รับแจ้งเตือน)','spon.view':'ดูข้อมูลสปอนเซอร์','spon.edit':'เพิ่ม แก้ ลบข้อมูลสปอนเซอร์ (ฝ่าย Sponsor ได้เองอัตโนมัติ)','news.team':'ประกาศข่าวถึงคนในฝ่ายตัวเอง','news.all':'ประกาศข่าวถึงทุกคน/ทุกฝ่าย','member.manage':'จัดการสมาชิก ชื่อผู้ใช้ รหัส ฝ่าย บทบาท','sys':'ผู้ดูแลระบบ (ทำได้ทุกอย่าง)'};
 const BUY_ST={pending:'รออนุมัติ',approved:'อนุมัติแล้ว',rejected:'ไม่อนุมัติ',ordered:'สั่งซื้อแล้ว',received:'ได้ของแล้ว',cancelled:'ยกเลิก'};
-const ST=[['todo','ยังไม่เริ่ม'],['doing','กำลังทำ'],['stuck','ค้าง/รอของ'],['done','เสร็จแล้ว']];
+const ST=[['todo','ยังไม่เริ่ม'],['doing','กำลังทำ'],['stuck','ค้าง/รอของ'],['review','รอตรวจ'],['done','เสร็จแล้ว']];
+/* ส่งงานรอตรวจ: ใช้ได้เมื่อหลังบ้านเป็นเวอร์ชัน 31 ขึ้นไป */
+const REV=()=>bv>=31;
+const canReview=t=>t.status==='review'&&(t.assigner===me||canEditT(t.team));
+const needsReview=t=>REV()&&t.assigner&&t.assigner!==me&&!(canEditT(t.team)&&holder(t)!==me);
 const DAYS=['อา','จ','อ','พ','พฤ','ศ','ส'];
 const CYCLE={'':'y',y:'h',h:'n',n:''},SYM={y:'✓',h:'½',n:'✗','':''};
 const VIEWS=['tasks','plan','days','chat','news','buy','spon','team','admin'];
@@ -76,6 +80,7 @@ function optimistic(a,p){
   const t=p.id&&tasks[p.id],off=()=>{if(t){t.owner='';t.holder='';t.pendingTo=''}};
   switch(a){
     case 'take':off();if(t)t.owner=me;break;
+    case 'review':if(t){t.status=p.ok?'done':'doing';t.reviewNote=p.ok?'':(p.note||'ส่งกลับให้แก้')}break;
     case 'assign':if(!t)break;if(!p.to)off();else if(p.to===me){off();t.owner=me}else t.pendingTo=p.to;break;
     case 'handover':if(t)t.pendingTo=p.to;break;
     case 'answer':{const q=reqs.find(x=>x.id===p.rid);if(!q)break;q.status=p.yes?'accepted':'declined';const x=tasks[q.task];if(!x)break;x.pendingTo='';if(p.yes){if(q.kind==='assign'){x.owner=q.to;x.holder=''}else x.holder=q.to}break}
@@ -220,7 +225,8 @@ function renderHead(){
   const cu=msgs.filter(m=>m.to===me&&!m.read).length;['chatN','chatN2'].forEach(k=>{$(k).hidden=!cu;$(k).textContent=cu});try{if(navigator.setAppBadge){cu?navigator.setAppBadge(cu):navigator.clearAppBadge()}}catch(_){}
   const nn=view==='news'?0:news.filter(x=>x.ts>newsSeen&&x.by!==me).length;['newsN','newsN2'].forEach(k=>{$(k).hidden=!nn;$(k).textContent=nn});
   $('addNews').hidden=!(can('news.team')||can('news.all'));
-  const n=reqs.filter(r=>r.status==='pending'&&r.to===me).length+(can('buy.manage')?buys.filter(b=>b.status==='pending').length:0);['inboxN','inboxN2','moreN'].forEach(k=>{$(k).hidden=!n;$(k).textContent=n});
+  const rv=Object.values(tasks).filter(t=>canReview(t)&&inTeam(t.team)).length,fr=document.querySelector('#filters [data-f=review]');if(fr){fr.hidden=!REV();fr.innerHTML='รอตรวจ'+(rv?` <b class="badge">${rv}</b>`:'')}
+  const n=reqs.filter(r=>r.status==='pending'&&r.to===me).length+Object.values(tasks).filter(t=>t.status==='review'&&t.assigner===me).length+(can('buy.manage')?buys.filter(b=>b.status==='pending').length:0);['inboxN','inboxN2','moreN'].forEach(k=>{$(k).hidden=!n;$(k).textContent=n});
 }
 function renderStrip(){
   const td=todayS(),open=taskList().filter(([,t])=>t.status!=='done'&&inTeam(t.team));
@@ -240,25 +246,27 @@ function renderStrip(){
 function rowHTML(id,t){
   const left=daysLeft(t),b=blocker(t),h=holder(t),p=t.prio||3;
   const due=left==null?(t.status==='done'?'<span class="due">เสร็จ</span>':'<span class="due">-</span>'):left<0?`<span class="due late">เลย ${-left} วัน</span>`:left===0?'<span class="due soon">ส่งวันนี้</span>':left===1?'<span class="due soon">ส่งพรุ่งนี้</span>':`<span class="due">ส่ง ${thDate(t.due)}</span>`;
-  const pend=t.pendingTo?`<span class="pend">รอ ${esc(nick(t.pendingTo))} ตอบรับ</span>`:'';
+  const pend=t.pendingTo?`<span class="pend">รอ ${esc(nick(t.pendingTo))} ตอบรับ</span>`:t.status==='review'&&t.assigner?`<span class="pend">รอ ${esc(nick(t.assigner))} ตรวจ</span>`:'';
   const who=h?`<span class="who">${esc(nick(h))}${t.helper?' +'+esc(nick(t.helper)):''}${pend}</span>`:`<span class="who none">ยังไม่มีคนรับ${pend}</span>`;
-  const st=`<span class="stw"><select class="st ${t.status||'todo'}" data-a="st" aria-label="สถานะ" ${canStatus(t)?'':'disabled'}>${ST.map(([k,l])=>`<option value="${k}" ${(t.status||'todo')===k?'selected':''}>${l}</option>`).join('')}</select></span>`;
+  const st=`<span class="stw"><select class="st ${t.status||'todo'}" data-a="st" aria-label="สถานะ" ${canStatus(t)?'':'disabled'}>${ST.filter(([k])=>k!=='review'||t.status==='review').map(([k,l])=>`<option value="${k}" ${(t.status||'todo')===k?'selected':''}>${l}</option>`).join('')}</select></span>`;
   let acts='';
+  if(canReview(t))acts+='<button class="mini pri" data-a="pass">ผ่าน ✓</button><button class="mini" data-a="back">ส่งกลับแก้</button>';
   if(t.status!=='done'){
     if(!h&&!t.pendingTo&&can('task.take'))acts+='<button class="mini yel" data-a="take">รับงาน</button>';
     if(canAssignT(t.team)&&!h&&!t.pendingTo)acts+='<button class="mini" data-a="assign">สั่งงาน</button>';
-    if(h&&(h===me||canAssignT(t.team))&&!t.pendingTo)acts+='<button class="mini" data-a="hand">ส่งต่อ</button>';
+    if(h&&(h===me||canAssignT(t.team))&&!t.pendingTo&&t.status!=='review')acts+='<button class="mini" data-a="hand">ส่งต่อ</button>';
   }
   if(canEditT(t.team))acts+='<button class="mini" data-a="edit">แก้ไข</button>';
   return `<div class="row p${p} ${t.status==='done'?'done':''}" data-id="${esc(id)}">
     <span class="s c${p}"></span><span class="tid">${esc(id)}</span>
-    <span class="ttl" title="${esc(t.title)}">${esc(t.title)}${b&&t.status!=='done'?`<small class="wait">รอ ${esc(b)} เสร็จก่อน</small>`:t.note?`<small>${esc(t.note)}</small>`:''}</span>
+    <span class="ttl" title="${esc(t.title)}">${esc(t.title)}${t.reviewNote&&t.status!=='done'&&t.status!=='review'?`<small class="fix">ต้องแก้: ${esc(t.reviewNote)}</small>`:b&&t.status!=='done'?`<small class="wait">รอ ${esc(b)} เสร็จก่อน</small>`:t.note?`<small>${esc(t.note)}</small>`:''}</span>
     <span class="part">${curTeam?esc(t.part||''):tTag(t.team)}</span>${who}${due}${st}<span class="acts">${acts}</span></div>`;
 }
 function renderTasks(){
   let L=taskList().filter(([,t])=>inTeam(t.team));
   if(filter==='mine')L=L.filter(([,t])=>holder(t)===me||t.helper===me||t.pendingTo===me);
   if(filter==='free')L=L.filter(([,t])=>!holder(t));
+  if(filter==='review')L=L.filter(([,t])=>t.status==='review');
   if(filter==='ready')L=L.filter(([,t])=>t.status!=='done'&&!blocker(t));
   if(/^p\d$/.test(filter))L=L.filter(([,t])=>(t.prio||3)==filter[1]);
   const key=t=>[(t.prio||3),t.due||'9999'].join('|');
@@ -273,7 +281,13 @@ $('filters').addEventListener('click',e=>{const b=e.target.closest('.f');if(!b)r
   document.querySelectorAll('#filters .f').forEach(x=>x.setAttribute('aria-pressed',x===b));renderTasks()});
 async function rowAction(a,id,el){
   const t=tasks[id];
-  if(a==='st'){const s=el.value;if(t.status===s)return;t.status=s;await act('setStatus',{id,status:s},s==='done'?id+' เสร็จแล้ว':null)}
+  if(a==='st'){let s=el.value;if(t.status===s)return;
+    if(s==='review'&&!REV()){el.value=t.status||'todo';return}
+    if((s==='done'||s==='review')&&needsReview(t)){s='review';t.status='review';t.reviewNote='';el.value='review';el.className='st review';
+      await act('setStatus',{id,status:'done'},'ส่งให้ '+nick(t.assigner)+' ตรวจแล้ว');return}
+    if(s==='review')s='done';t.status=s;await act('setStatus',{id,status:s},s==='done'?id+' เสร็จแล้ว':null)}
+  if(a==='pass')await act('review',{id,ok:true},id+' ผ่านการตรวจ ✓');
+  if(a==='back')openBack(id);
   if(a==='take'&&await confirmBox('ยืนยันรับงาน',`รับงาน <b>${esc(id)}</b><br>${esc(t.title)}<br>เป็นของคุณ?`,'รับงาน'))await act('take',{id},'รับ '+id+' แล้ว');
   if(a==='assign')openTask(id,true);
   if(a==='hand')openHand(id);
@@ -289,6 +303,9 @@ async function assignTo(id,to){
   if(to&&to!==me&&!await confirmBox('ยืนยันสั่งงาน',`สั่งงาน <b>${esc(id)}</b> ${esc(t?.title||'')}<br>ให้ <b>${esc(nick(to))}</b>?<br><small style="color:var(--mute)">${esc(nick(to))} ต้องกดรับก่อน งานจึงจะเป็นของเขา</small>`,'สั่งงาน'))return;
   await act('assign',{id,to},j=>to&&to!==me?mailMsg(j,to):'บันทึกแล้ว');
 }
+function openBack(id){handT=id;const t=tasks[id];$('bkTask').textContent=id+' '+t.title+(holder(t)?' · '+nick(holder(t)):'');$('bkNote').value='';$('dBack').showModal()}
+$('fBack').addEventListener('submit',async e=>{e.preventDefault();const note=$('bkNote').value.trim();$('dBack').close();
+  await act('review',{id:handT,ok:false,note},'ส่งกลับให้ '+nick(holder(tasks[handT]))+' แก้แล้ว')});
 function openHand(id){
   handT=id;const t=tasks[id];$('hTaskName').textContent=id+' '+t.title;
   opts($('hTo'),memList().filter(([i])=>i!==holder(t)).map(([i,m])=>[i,m.nick]),'','เลือกคนรับ');
