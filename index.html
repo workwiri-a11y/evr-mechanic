@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="EVR">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=37">
+<link rel="stylesheet" href="styles.css?v=38">
 </head>
 <body>
 <div class="login" id="loginView" hidden>
@@ -138,7 +138,7 @@
       <div class="cpane">
         <div class="chead"><button class="mini" id="cBack" aria-label="กลับ">‹</button><b id="cName">เลือกคนที่จะคุยด้วย</b><span id="cTeam"></span></div>
         <div class="cmsgs" id="cMsgs"><div class="empty">เลือกชื่อทางซ้ายเพื่อเริ่มแชท</div></div>
-        <form class="csend" id="fChat"><textarea id="cText" rows="1" placeholder="พิมพ์ข้อความ…" disabled></textarea><button class="btn pri" id="cGo" disabled>ส่ง</button></form>
+        <form class="csend" id="fChat"><button type="button" class="btn cpic" id="cPic" aria-label="ส่งรูป" hidden disabled><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg></button><input type="file" id="cFile" accept="image/*" hidden><textarea id="cText" rows="1" placeholder="พิมพ์ข้อความ…" disabled></textarea><button class="btn pri" id="cGo" disabled>ส่ง</button></form>
       </div>
     </div>
   </section>
@@ -441,9 +441,10 @@
   </div>
 </form></dialog>
 
+<dialog id="dImg" class="imgview"><img id="imgBig" alt="รูปภาพ"></dialog>
 <div class="toast" id="toast" role="status"></div>
 <button class="chatpop" id="chatPop" hidden aria-live="polite"></button>
-<script src="config.js?v=37"></script>
-<script src="app.js?v=37"></script>
+<script src="config.js?v=38"></script>
+<script src="app.js?v=38"></script>
 </body>
 </html>

@@ -150,7 +150,7 @@ function newMsgs(){const ids=msgs.map(m=>m.id);if(!seenMsg||!me){seenMsg=new Set
   const fresh=msgs.filter(m=>!seenMsg.has(m.id)&&m.to===me&&!m.read&&!(view==='chat'&&chatPeer===m.from&&document.visibilityState==='visible'));
   ids.forEach(i=>seenMsg.add(i));if(!fresh.length)return;
   const m=fresh[fresh.length-1],who=members[m.from]?.nick||'ข้อความใหม่',b=$('chatPop');
-  b.innerHTML=`<b class="av">${esc(who.slice(0,1))}</b><span><b>${esc(who)}${fresh.length>1?' ('+fresh.length+')':''}</b><small>${esc(m.text)}</small></span>`;
+  b.innerHTML=`<b class="av">${esc(who.slice(0,1))}</b><span><b>${esc(who)}${fresh.length>1?' ('+fresh.length+')':''}</b><small>${esc(m.text||'📷 รูปภาพ')}</small></span>`;
   b.dataset.peer=m.from;b.hidden=false;requestAnimationFrame(()=>b.classList.add('on'));
   try{navigator.vibrate&&navigator.vibrate([60,30,60])}catch(_){}
   clearTimeout(newMsgs.t);newMsgs.t=setTimeout(hidePop,5000)}
@@ -205,7 +205,7 @@ $('fLogin').addEventListener('submit',async e=>{e.preventDefault();
     $('lPass').value='';view='tasks';history.replaceState(null,'','#tasks');showApp(true);setView('tasks')}
   catch(err){$('lErr').hidden=false;$('lErr').textContent=err.message}
   finally{$('lGo').disabled=false;$('lGo').textContent='เข้าสู่ระบบ'}});
-function logoutLocal(){pushCheck.done=false;outbox=[];saveOutbox();try{caches.delete('evr-auth')}catch(_){}pushSent='';token='';ver='';sv='';me='';msgs=[];news=[];chatPeer=null;newsSeen=0;spons=null;try{localStorage.removeItem('evr-token');localStorage.removeItem(SNAP)}catch(_){}showApp(false)}
+function logoutLocal(){pushCheck.done=false;outbox=[];saveOutbox();try{caches.delete('evr-auth');caches.delete('evr-img')}catch(_){}try{imgCache.clear()}catch(_){}pushSent='';token='';ver='';sv='';me='';msgs=[];news=[];chatPeer=null;newsSeen=0;spons=null;try{localStorage.removeItem('evr-token');localStorage.removeItem(SNAP)}catch(_){}showApp(false)}
 
 /* ---------- helpers ---------- */
 function confirmBox(head,html,yes='ยืนยัน'){
@@ -771,19 +771,20 @@ function renderChat(){
   msgs.forEach(m=>{const p=m.from===me?m.to:m.from;last[p]=m;if(m.to===me&&!m.read)unread[p]=(unread[p]||0)+1});
   const q=cq.trim().toLowerCase();
   const L=memList().filter(([id,m])=>id!==me&&(!q||(m.nick||'').toLowerCase().includes(q))).sort((a,b)=>((last[b[0]]?.ts||0)-(last[a[0]]?.ts||0))||0);
-  const html=L.map(([id,m])=>`<button class="cp" data-id="${esc(id)}" aria-current="${id===chatPeer}"><span class="nm">${esc(m.nick)} ${tTag(m.team)}</span>${unread[id]?`<span class="bd">${unread[id]}</span>`:'<span></span>'}<span class="last">${last[id]?esc((last[id].from===me?'คุณ: ':'')+last[id].text):'&nbsp;'}</span></button>`).join('')||'<div class="empty">ไม่พบชื่อ</div>';
+  const html=L.map(([id,m])=>`<button class="cp" data-id="${esc(id)}" aria-current="${id===chatPeer}"><span class="nm">${esc(m.nick)} ${tTag(m.team)}</span>${unread[id]?`<span class="bd">${unread[id]}</span>`:'<span></span>'}<span class="last">${last[id]?esc((last[id].from===me?'คุณ: ':'')+(last[id].text||(last[id].img?'📷 รูปภาพ':''))):'&nbsp;'}</span></button>`).join('')||'<div class="empty">ไม่พบชื่อ</div>';
   if($('cList').innerHTML!==html)H('cList').v=html;
   $('chatBox').classList.toggle('open',!!chatPeer);
   const p=members[chatPeer];
-  $('cText').disabled=$('cGo').disabled=!p;
+  $('cText').disabled=$('cGo').disabled=$('cPic').disabled=!p;$('cPic').hidden=bv<33;
   if(!p){$('cName').textContent='เลือกคนที่จะคุยด้วย';H('cTeam').v='';return}
   $('cName').textContent=p.nick;H('cTeam').v=tTag(p.team);
   const box=$('cMsgs'),atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<60||box.dataset.peer!==chatPeer;
   let day='';
   const mh=msgs.filter(m=>(m.from===me&&m.to===chatPeer)||(m.from===chatPeer&&m.to===me)).map(m=>{const d=new Date(m.ts).toLocaleDateString('th-TH',{day:'numeric',month:'short'});
     const sep=d!==day?`<div class="cday">${esc(d)}</div>`:'';day=d;
-    return sep+`<div class="msg${m.from===me?' me':''}${m.tmp?' tmp':''}">${esc(m.text)}<small>${hm(m.ts)}${m.from===me&&m.read?' ✓✓':''}</small></div>`}).join('')||'<div class="empty">ยังไม่มีข้อความ ทักไปได้เลย</div>';
-  if(box.innerHTML!==mh)box.innerHTML=mh;
+    const im=m.img?`<img class="cimg" data-img="${esc(m.img)}" ${m.local||imgCache.get(m.img)?`src="${m.local||imgCache.get(m.img)}"`:''} alt="รูปภาพ">`:'';
+    return sep+`<div class="msg${m.from===me?' me':''}${m.tmp?' tmp':''}${m.img?' pic':''}">${im}${esc(m.text)}<small>${hm(m.ts)}${m.from===me&&m.read?' ✓✓':''}</small></div>`}).join('')||'<div class="empty">ยังไม่มีข้อความ ทักไปได้เลย</div>';
+  if(box.innerHTML!==mh)box.innerHTML=mh;clearTimeout(loadImgs.t);loadImgs.t=setTimeout(loadImgs,60);
   if(atEnd)box.scrollTop=box.scrollHeight;box.dataset.peer=chatPeer;
   if(unread[chatPeer]&&document.visibilityState==='visible'&&!renderChat.marking){
     renderChat.marking=true;msgs.forEach(m=>{if(m.from===chatPeer&&m.to===me)m.read=true});renderHead();clearNotes(chatPeer);
@@ -796,6 +797,27 @@ $('cBack').onclick=()=>{chatPeer=null;renderChat()};
 $('cSearch').addEventListener('input',e=>{cq=e.target.value;renderChat()});
 $('cText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&innerWidth>700){e.preventDefault();$('fChat').requestSubmit()}});
 $('cText').addEventListener('input',e=>{const t=e.target;t.style.height='auto';t.style.height=Math.min(120,t.scrollHeight)+'px'});
+/* รูปในแชท: ย่อในเครื่องก่อนส่ง เก็บไว้ในเครื่องเพื่อเปิดซ้ำได้ทันที */
+const imgCache=new Map(),imgLoading=new Set();
+async function loadImgs(){
+  for(const el of document.querySelectorAll('#cMsgs img.cimg:not([src])')){const id=el.dataset.img;if(!id||id==='local'||imgLoading.has(id))continue;imgLoading.add(id);
+    (async()=>{let d=imgCache.get(id);
+      if(!d){try{const c=await caches.open('evr-img');const r=await c.match('img-'+id);if(r)d=await r.text()}catch(_){}}
+      if(!d){try{d=(await call('chatImg',{img:id},45000)).data;try{(await caches.open('evr-img')).put('img-'+id,new Response(d)).catch(()=>{})}catch(_){}}catch(_){}}
+      imgLoading.delete(id);if(d){imgCache.set(id,d);document.querySelectorAll(`#cMsgs img.cimg[data-img="${CSS.escape(id)}"]`).forEach(x=>x.src=d)}})()}
+}
+async function shrink(file){const url=URL.createObjectURL(file);try{const im=new Image();im.src=url;await im.decode();
+  const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.8)}finally{URL.revokeObjectURL(url)}}
+$('cPic').onclick=()=>$('cFile').click();
+$('cFile').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';const to=chatPeer;if(!f||!to)return;
+  let data;try{data=await shrink(f)}catch(_){toast('เปิดรูปนี้ไม่ได้ ลองรูปอื่น');return}
+  const tmp={id:'tmp'+Date.now(),from:me,to,text:'',img:'local',local:data,ts:Date.now(),tmp:true};msgs.push(tmp);renderChat();$('cMsgs').scrollTop=1e9;
+  const j=await act('chatSend',{to,text:'',img:data});
+  if(j&&j.img){imgCache.set(j.img,data);try{(await caches.open('evr-img')).put('img-'+j.img,new Response(data)).catch(()=>{})}catch(_){}renderChat()}
+  else if(!j){msgs=msgs.filter(m=>m!==tmp);renderChat()}});
+$('cMsgs').addEventListener('click',e=>{const im=e.target.closest('img.cimg[src]');if(!im)return;$('imgBig').src=im.src;$('dImg').showModal()});
+$('dImg').addEventListener('click',()=>$('dImg').close());
 $('fChat').addEventListener('submit',async e=>{e.preventDefault();const text=$('cText').value.trim(),to=chatPeer;if(!text||!to)return;
   $('cText').value='';$('cText').style.height='';
   msgs.push({id:'tmp'+Date.now(),from:me,to,text,ts:Date.now(),tmp:true});$('cMsgs').scrollTop=1e9;renderChat();$('cMsgs').scrollTop=1e9;
