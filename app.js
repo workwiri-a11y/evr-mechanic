@@ -9,7 +9,9 @@ const ST=[['todo','ยังไม่เริ่ม'],['doing','กำลัง
 /* ส่งงานรอตรวจ: ใช้ได้เมื่อหลังบ้านเป็นเวอร์ชัน 31 ขึ้นไป */
 const REV=()=>bv>=31;
 const canReview=t=>t.status==='review'&&(t.assigner===me||canEditT(t.team));
-const needsReview=t=>REV()&&t.assigner&&t.assigner!==me&&!(canEditT(t.team)&&holder(t)!==me);
+const needsReview=t=>REV()&&t.status!=='done'&&(t.assigner&&t.assigner!==me?!(canEditT(t.team)&&holder(t)!==me):!canEditT(t.team));
+const reviewerName=t=>t.assigner&&t.assigner!==holder(t)?nick(t.assigner):'หัวหน้าฝ่าย';
+const myReview=t=>t.status==='review'&&(t.assigner?t.assigner===me:canEditT(t.team)&&holder(t)!==me);
 const DAYS=['อา','จ','อ','พ','พฤ','ศ','ส'];
 const CYCLE={'':'y',y:'h',h:'n',n:''},SYM={y:'✓',h:'½',n:'✗','':''};
 const VIEWS=['tasks','plan','days','chat','news','buy','spon','team','admin'];
@@ -226,7 +228,7 @@ function renderHead(){
   const nn=view==='news'?0:news.filter(x=>x.ts>newsSeen&&x.by!==me).length;['newsN','newsN2'].forEach(k=>{$(k).hidden=!nn;$(k).textContent=nn});
   $('addNews').hidden=!(can('news.team')||can('news.all'));
   const rv=Object.values(tasks).filter(t=>canReview(t)&&inTeam(t.team)).length,fr=document.querySelector('#filters [data-f=review]');if(fr){fr.hidden=!REV();fr.innerHTML='รอตรวจ'+(rv?` <b class="badge">${rv}</b>`:'')}
-  const n=reqs.filter(r=>r.status==='pending'&&r.to===me).length+Object.values(tasks).filter(t=>t.status==='review'&&t.assigner===me).length+(can('buy.manage')?buys.filter(b=>b.status==='pending').length:0);['inboxN','inboxN2','moreN'].forEach(k=>{$(k).hidden=!n;$(k).textContent=n});
+  const n=reqs.filter(r=>r.status==='pending'&&r.to===me).length+Object.values(tasks).filter(myReview).length+(can('buy.manage')?buys.filter(b=>b.status==='pending').length:0);['inboxN','inboxN2','moreN'].forEach(k=>{$(k).hidden=!n;$(k).textContent=n});
 }
 function renderStrip(){
   const td=todayS(),open=taskList().filter(([,t])=>t.status!=='done'&&inTeam(t.team));
@@ -246,7 +248,7 @@ function renderStrip(){
 function rowHTML(id,t){
   const left=daysLeft(t),b=blocker(t),h=holder(t),p=t.prio||3;
   const due=left==null?(t.status==='done'?'<span class="due">เสร็จ</span>':'<span class="due">-</span>'):left<0?`<span class="due late">เลย ${-left} วัน</span>`:left===0?'<span class="due soon">ส่งวันนี้</span>':left===1?'<span class="due soon">ส่งพรุ่งนี้</span>':`<span class="due">ส่ง ${thDate(t.due)}</span>`;
-  const pend=t.pendingTo?`<span class="pend">รอ ${esc(nick(t.pendingTo))} ตอบรับ</span>`:t.status==='review'&&t.assigner?`<span class="pend">รอ ${esc(nick(t.assigner))} ตรวจ</span>`:'';
+  const pend=t.pendingTo?`<span class="pend">รอ ${esc(nick(t.pendingTo))} ตอบรับ</span>`:t.status==='review'?`<span class="pend">รอ ${esc(reviewerName(t))} ตรวจ</span>`:'';
   const who=h?`<span class="who">${esc(nick(h))}${t.helper?' +'+esc(nick(t.helper)):''}${pend}</span>`:`<span class="who none">ยังไม่มีคนรับ${pend}</span>`;
   const st=`<span class="stw"><select class="st ${t.status||'todo'}" data-a="st" aria-label="สถานะ" ${canStatus(t)?'':'disabled'}>${ST.filter(([k])=>k!=='review'||t.status==='review').map(([k,l])=>`<option value="${k}" ${(t.status||'todo')===k?'selected':''}>${l}</option>`).join('')}</select></span>`;
   let acts='';
@@ -284,7 +286,7 @@ async function rowAction(a,id,el){
   if(a==='st'){let s=el.value;if(t.status===s)return;
     if(s==='review'&&!REV()){el.value=t.status||'todo';return}
     if((s==='done'||s==='review')&&needsReview(t)){s='review';t.status='review';t.reviewNote='';el.value='review';el.className='st review';
-      await act('setStatus',{id,status:'done'},'ส่งให้ '+nick(t.assigner)+' ตรวจแล้ว');return}
+      await act('setStatus',{id,status:'done'},'ส่งให้ '+reviewerName(t)+' ตรวจแล้ว');return}
     if(s==='review')s='done';t.status=s;await act('setStatus',{id,status:s},s==='done'?id+' เสร็จแล้ว':null)}
   if(a==='pass')await act('review',{id,ok:true},id+' ผ่านการตรวจ ✓');
   if(a==='back')openBack(id);
