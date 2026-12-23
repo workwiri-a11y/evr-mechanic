@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="EVR">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=43">
+<link rel="stylesheet" href="styles.css?v=44">
 </head>
 <body>
 <div class="login" id="loginView" hidden>
@@ -375,6 +375,11 @@
     <label>ราคาต่อหน่วย (บาท)<input id="bPrice" inputmode="decimal" placeholder="เช่น 1,250" autocomplete="off"></label>
     <label>ราคารวม (บาท) <small>พิมพ์ช่องไหนก็ได้</small><input id="bTotal" inputmode="decimal" placeholder="คำนวณให้เอง" autocomplete="off"></label>
   </div>
+  <fieldset id="bTaxBox" class="seg" hidden><legend>ร้านออกใบกำกับภาษีได้ไหม</legend>
+    <label><input type="radio" name="bTax" value="y"> ออกได้</label>
+    <label><input type="radio" name="bTax" value="n"> ออกไม่ได้</label>
+    <label><input type="radio" name="bTax" value=""> ไม่แน่ใจ</label>
+  </fieldset>
   <label>ต้องใช้ภายในวันที่<input id="bNeed" type="date"></label>
   <div class="row2">
     <label>ฝ่ายที่ขอ<select id="bTeam"></select></label>
@@ -476,7 +481,7 @@
 <div class="toast" id="toast" role="status"></div>
 <div class="obbar" id="obBar" hidden><span id="obTxt"></span><button type="button" class="mini" id="obGo">ส่งเดี๋ยวนี้</button></div>
 <button class="chatpop" id="chatPop" hidden aria-live="polite"></button>
-<script src="config.js?v=43"></script>
-<script src="app.js?v=43"></script>
+<script src="config.js?v=44"></script>
+<script src="app.js?v=44"></script>
 </body>
 </html>

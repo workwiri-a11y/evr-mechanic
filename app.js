@@ -544,7 +544,7 @@ function buyRow(b){
   if((mine&&b.status==='pending')||(mgr&&BUY_OPEN.includes(b.status)))acts+='<button class="mini" data-a="edit">แก้ไข</button>';
   if(mine&&b.status==='pending')acts+='<button class="mini" data-a="cancelled">ยกเลิก</button>';
   if(can('sys'))acts+='<button class="mini del" data-a="delete" aria-label="ลบ" title="ลบรายการนี้">ลบ</button>';
-  const sub=[b.reason,b.note&&('หมายเหตุ: '+b.note)].filter(Boolean).join(' · ');
+  const sub=[b.tax==='y'?'🧾 ออกใบกำกับภาษีได้':b.tax==='n'?'ไม่มีใบกำกับภาษี':'',b.reason,b.note&&('หมายเหตุ: '+b.note)].filter(Boolean).join(' · ');
   return `<div class="row brow ${['received','rejected','cancelled'].includes(b.status)?'done':''}" data-id="${esc(b.id)}">
     <span class="bst ${b.status}">${BUY_ST[b.status]||''}</span>
     <span class="ttl" title="${esc(b.item)}">${b.link?`<a href="${esc(b.link)}" target="_blank" rel="noopener">${esc(b.item)}</a>`:esc(b.item)}${sub?`<small>${esc(sub)}</small>`:''}</span>
@@ -585,6 +585,7 @@ function openBuy(id){
   opts($('bTeam'),teamList().map(x=>[x.id,x.name]),b.team||myTeam());
   $('bItem').value=b.item||'';$('bQty').value=b.qty||1;$('bUnit').value=b.unit||'';$('bPrice').value=Number(b.price)?Number(b.price).toLocaleString('en-US'):'';$('bTotal').value=Number(b.price)?(Number(b.price)*(Number(b.qty)||1)).toLocaleString('en-US'):'';
   $('bLink').value=b.link||'';$('bReason').value=b.reason||'';$('bNeed').value=b.needBy||'';
+  $('bTaxBox').hidden=bv<37;document.querySelectorAll('input[name=bTax]').forEach(x=>x.checked=x.value===(b.tax||''));
   opts($('bTask'),taskList().filter(([,t])=>t.status!=='done').map(([i,t])=>[i,i+' '+t.title.slice(0,40)]),b.task||'','ไม่ผูกกับงาน');
   $('dBuy').showModal();
 }
@@ -596,8 +597,9 @@ $('bTotal').addEventListener('input',()=>{$('bPrice').value=fmt(num($('bTotal').
 $('bQty').addEventListener('input',()=>{if($('bPrice').value)$('bTotal').value=fmt(num($('bPrice').value)*(num($('bQty').value)||1))});
 $('fBuy').addEventListener('submit',async e=>{e.preventDefault();
   const buy={id:editB||'',team:$('bTeam').value,item:$('bItem').value.trim(),qty:$('bQty').value,unit:$('bUnit').value.trim(),price:num($('bPrice').value),link:$('bLink').value.trim(),reason:$('bReason').value.trim(),needBy:$('bNeed').value,task:$('bTask').value};
+  if(bv>=37)buy.tax=(document.querySelector('input[name=bTax]:checked')||{}).value||'';
   if(!buy.item)return;$('dBuy').close();
-  if(!editB&&!await confirmBox('ยืนยันส่งคำขอซื้อ',`<b>${esc(buy.item)}</b> × ${esc(buy.qty)} ${esc(buy.unit)}${Number(buy.price)?'<br>ประมาณ '+baht(buy.price*buy.qty):''}<br><small style="color:var(--mute)">ระบบจะแจ้งฝ่ายจัดซื้อทางอีเมล</small>`,'ส่งคำขอ'))return;
+  if(!editB&&!await confirmBox('ยืนยันส่งคำขอซื้อ',`<b>${esc(buy.item)}</b> × ${esc(buy.qty)} ${esc(buy.unit)}${Number(buy.price)?'<br>ประมาณ '+baht(buy.price*buy.qty):''}${buy.tax?'<br>ใบกำกับภาษี: '+(buy.tax==='y'?'ออกได้':'ออกไม่ได้'):''}<br><small style="color:var(--mute)">ระบบจะแจ้งฝ่ายจัดซื้อทางอีเมล</small>`,'ส่งคำขอ'))return;
   await act('buyRequest',{buy},j=>editB?'บันทึกแล้ว':j.mailed?'ส่งคำขอแล้ว แจ้งฝ่ายจัดซื้อ '+j.mailed+' คนทางอีเมล':j.buyers?'ส่งคำขอแล้ว (ส่งเมลไม่สำเร็จ)':'ส่งคำขอแล้ว (ยังไม่มีใครมีสิทธิ์อนุมัติที่ใส่อีเมลไว้)');
 });
 
