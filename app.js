@@ -132,11 +132,24 @@ function apply(j){
   if(j.spSame&&spons){}else{spons=j.sponsors||null;sv=spons?j.sv||'':''}
   if(curTeam==null||(curTeam&&!teams[curTeam]))curTeam=myTeam();
   tasks={};j.tasks.forEach(t=>tasks[t.id]=t);
-  avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];news=j.news||[];lates=j.late||[];if(j.push)pushKey=j.push;bv=j.bv||0;if(j.sheet){$('sheetLink').href=j.sheet;$('sheetLink').hidden=false}
+  avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];newMsgs();news=j.news||[];lates=j.late||[];if(j.push)pushKey=j.push;bv=j.bv||0;if(j.sheet){$('sheetLink').href=j.sheet;$('sheetLink').hidden=false}
   if(!newsSeen){try{newsSeen=Number(localStorage.getItem('evr-newsSeen:'+me))||0}catch(_){}if(!newsSeen){newsSeen=Date.now();try{localStorage.setItem('evr-newsSeen:'+me,newsSeen)}catch(_){}}}
   if(!$('appView').hidden)softRender();
   saveSnap();if(!pushCheck.done){pushCheck.done=true;setTimeout(pushCheck,1500)}
 }
+/* ข้อความใหม่เข้ามาตอนเปิดแอปอยู่: เด้งแบนเนอร์ด้านบน แตะเพื่อตอบ (แบบไลน์) */
+let seenMsg=null;
+function newMsgs(){const ids=msgs.map(m=>m.id);if(!seenMsg||!me){seenMsg=new Set(ids);return}
+  const fresh=msgs.filter(m=>!seenMsg.has(m.id)&&m.to===me&&!m.read&&!(view==='chat'&&chatPeer===m.from&&document.visibilityState==='visible'));
+  ids.forEach(i=>seenMsg.add(i));if(!fresh.length)return;
+  const m=fresh[fresh.length-1],who=members[m.from]?.nick||'ข้อความใหม่',b=$('chatPop');
+  b.innerHTML=`<b class="av">${esc(who.slice(0,1))}</b><span><b>${esc(who)}${fresh.length>1?' ('+fresh.length+')':''}</b><small>${esc(m.text)}</small></span>`;
+  b.dataset.peer=m.from;b.hidden=false;requestAnimationFrame(()=>b.classList.add('on'));
+  try{navigator.vibrate&&navigator.vibrate([60,30,60])}catch(_){}
+  clearTimeout(newMsgs.t);newMsgs.t=setTimeout(hidePop,5000)}
+function hidePop(){const b=$('chatPop');b.classList.remove('on');setTimeout(()=>{if(!b.classList.contains('on'))b.hidden=true},250)}
+$('chatPop').addEventListener('click',()=>{const p=$('chatPop').dataset.peer;hidePop();const h='chat='+encodeURIComponent(p);if(location.hash==='#'+h)dispatchEvent(new HashChangeEvent('hashchange'));else location.hash=h});
+function clearNotes(peer){navigator.serviceWorker?.ready.then(reg=>reg.getNotifications(peer?{tag:'chat-'+peer}:{})).then(L=>L&&L.forEach(n=>n.close())).catch(()=>{})}
 function saveSnap(){clearTimeout(saveSnap.k);saveSnap.k=setTimeout(()=>{try{localStorage.setItem(SNAP,JSON.stringify({v:ver,sv,me,perms,allPerms,members:Object.values(members),teams:Object.values(teams),roles:Object.values(roles),purchases:buys,sponsors:spons,push:pushKey,tasks:Object.values(tasks),avail,requests:reqs,messages:msgs,news,late:lates}))}catch(_){}},800)}
 function loadSnap(){try{const j=JSON.parse(localStorage.getItem(SNAP)||'null');if(j&&j.members){apply(j);sv=j.sv||'';return true}}catch(_){}return false}
 let syncing=false,again=false,lastOk=0;
@@ -157,13 +170,19 @@ function schedule(){clearTimeout(pollT);const d=(fails?Math.min(60000,POLL*2**Ma
   pollT=setTimeout(async()=>{if(document.visibilityState==='visible'&&navigator.onLine)await sync();schedule()},d)}
 schedule();
 let hiddenAt=0;
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(outbox.length)kickOutbox(300);else sync();if(hiddenAt&&Date.now()-hiddenAt>30000)checkUpdate()}else hiddenAt=Date.now()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(outbox.length)kickOutbox(300);else sync();lastChk=0;checkUpdate()}else{hiddenAt=Date.now();if(newVer)applyUpdate()}});
 /* มีเวอร์ชันใหม่ขึ้นเว็บ: โหลดใหม่เองตอนกลับมาเปิดแอป (ไม่ต้องบอกใคร) */
 const MYV=(document.querySelector('script[src*="app.js"]')?.getAttribute('src').match(/v=(\d+)/)||[])[1]||'';
-let lastChk=0;
-async function checkUpdate(){if(!MYV||Date.now()-lastChk<30000||pending)return;lastChk=Date.now();
+/* เช็กทุกนาที เจอเวอร์ชันใหม่ก็สลับให้เองทันทีที่ไม่ได้พิมพ์/เปิดหน้าต่างค้างอยู่ ไม่ต้องปัดแอปทิ้ง */
+let lastChk=0,newVer='';
+async function checkUpdate(){if(!MYV||newVer||Date.now()-lastChk<55000)return;lastChk=Date.now();
   try{const t=await (await fetch('index.html?chk='+Date.now(),{cache:'no-store'})).text();const v=(t.match(/app\.js\?v=(\d+)/)||[])[1];
-    if(v&&v!==MYV&&!document.querySelector('dialog[open]')&&!(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)))location.reload()}catch(_){}}
+    if(v&&+v>+MYV){newVer=v;applyUpdate()}}catch(_){}}
+function applyUpdate(){if(!newVer)return;const hidden=document.visibilityState!=='visible';
+  if(!hidden&&(pending||outbox.length||document.querySelector('dialog[open]')||busy()||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&document.activeElement.value))){clearTimeout(applyUpdate.t);applyUpdate.t=setTimeout(applyUpdate,1500);return}
+  try{sessionStorage.setItem('evr-upd',String(scrollY))}catch(_){}
+  navigator.serviceWorker?.getRegistration().then(r=>r&&r.update()).catch(()=>{}).finally(()=>location.reload())}
+setInterval(()=>{if(document.visibilityState==='visible')checkUpdate()},60000);
 
 addEventListener('focus',()=>sync());
 addEventListener('online',()=>{fails=0;net();kickOutbox(500);sync()});addEventListener('offline',net);
@@ -198,7 +217,7 @@ function renderHead(){
   document.querySelector('#tabs [data-v=spon]').hidden=!spons;
   $('addTask').hidden=!canEditT(curTeam||myTeam());$('addBuy').hidden=!can('buy.request');
   const ts=$('teamSel');H('teamSel').v='<option value="">ทุกฝ่าย</option>'+teamList().map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');ts.value=curTeam||'';
-  const cu=msgs.filter(m=>m.to===me&&!m.read).length;['chatN','chatN2'].forEach(k=>{$(k).hidden=!cu;$(k).textContent=cu});
+  const cu=msgs.filter(m=>m.to===me&&!m.read).length;['chatN','chatN2'].forEach(k=>{$(k).hidden=!cu;$(k).textContent=cu});try{if(navigator.setAppBadge){cu?navigator.setAppBadge(cu):navigator.clearAppBadge()}}catch(_){}
   const nn=view==='news'?0:news.filter(x=>x.ts>newsSeen&&x.by!==me).length;['newsN','newsN2'].forEach(k=>{$(k).hidden=!nn;$(k).textContent=nn});
   $('addNews').hidden=!(can('news.team')||can('news.all'));
   const n=reqs.filter(r=>r.status==='pending'&&r.to===me).length+(can('buy.manage')?buys.filter(b=>b.status==='pending').length:0);['inboxN','inboxN2','moreN'].forEach(k=>{$(k).hidden=!n;$(k).textContent=n});
@@ -598,9 +617,14 @@ function renderAdmin(){
       return `<td><input type="checkbox" data-r="${esc(r.id)}" data-p="${esc(p)}" ${full||r.perms.includes(p)?'checked':''} ${full?'disabled':''} aria-label="${esc(r.name)}: ${esc(PERM_L[p]||p)}"></td>`}).join('')+'</tr>').join('')+'</tbody>';
   H('teamAdmin').v=teamList().map(t=>`<div class="mrow" data-id="${esc(t.id)}"><span>${tTag(t.id)}</span><span class="sub">${memList().filter(([,m])=>m.team===t.id).length} คน · ${Object.values(tasks).filter(x=>x.team===t.id&&x.status!=='done').length} งานค้าง</span><span></span><span class="acts"><button class="mini" data-a="edit">แก้ไข</button></span></div>`).join('');
 }
-$('roleTable').addEventListener('change',async e=>{const c=e.target.closest('input[data-p]');if(!c)return;
-  const r=roles[c.dataset.r],ps=new Set(r.perms);c.checked?ps.add(c.dataset.p):ps.delete(c.dataset.p);r.perms=[...ps];
-  await act('saveRole',{role:{id:r.id,name:r.name,perms:r.perms}},'บันทึกสิทธิ์ '+r.name+' แล้ว')});
+/* ติ๊กสิทธิ์: เห็นผลทันที แล้วรวมหลายติ๊กส่งครั้งเดียว ส่งทีละรอบต่อบทบาท (ไม่ให้คำขอแซงกันจนสิทธิ์เพี้ยน) */
+const roleQ={};
+$('roleTable').addEventListener('change',e=>{const c=e.target.closest('input[data-p]');if(!c)return;
+  const r=roles[c.dataset.r],ps=new Set(r.perms);c.checked?ps.add(c.dataset.p):ps.delete(c.dataset.p);r.perms=[...ps];saveSnap();
+  const q=roleQ[r.id]||(roleQ[r.id]={});q.dirty=true;pending++;q.n=(q.n||0)+1;net();clearTimeout(q.t);q.t=setTimeout(()=>flushRole(r.id),500)});
+async function flushRole(id){const q=roleQ[id];if(!q||q.busy||!q.dirty)return;q.busy=true;q.dirty=false;const n=q.n;q.n=0;pending-=n;
+  const r=roles[id];await act('saveRole',{role:{id:r.id,name:r.name,perms:[...r.perms]}});
+  q.busy=false;if(q.dirty)flushRole(id);else toast('บันทึกสิทธิ์ '+r.name+' แล้ว ✓')}
 $('roleTable').addEventListener('click',e=>{const b=e.target.closest('.rname');if(b)openRole(b.dataset.r)});
 function openRole(id){editRole=id;const r=id?roles[id]:{name:''};$('roHead').textContent=id?'แก้ไขบทบาท':'เพิ่มบทบาท';$('roName').value=r.name;
   $('roDel').hidden=!id||id==='R_ADMIN'||id==='R_MEMBER';$('roDel').textContent='ลบบทบาท';delete $('roDel').dataset.sure;$('dRole').showModal()}
@@ -739,7 +763,7 @@ function renderChat(){
   if(box.innerHTML!==mh)box.innerHTML=mh;
   if(atEnd)box.scrollTop=box.scrollHeight;box.dataset.peer=chatPeer;
   if(unread[chatPeer]&&document.visibilityState==='visible'&&!renderChat.marking){
-    renderChat.marking=true;msgs.forEach(m=>{if(m.from===chatPeer&&m.to===me)m.read=true});renderHead();
+    renderChat.marking=true;msgs.forEach(m=>{if(m.from===chatPeer&&m.to===me)m.read=true});renderHead();clearNotes(chatPeer);
     act('chatRead',{peer:chatPeer}).finally(()=>renderChat.marking=false);
   }
 }
@@ -833,7 +857,7 @@ $('pushTest').onclick=async()=>{const el=$('pushStat');
     el.textContent=!p?'ส่งแล้ว ถ้าไม่เด้งภายใน 10 วินาที ให้วางโค้ดหลังบ้านใหม่':p.err?'หลังบ้านส่งไม่ได้: '+p.err+' (ให้กด Run setup แล้วกดอนุญาต)':!p.subs?'ไม่พบเครื่องที่ลงทะเบียน ลองใหม่อีกครั้ง':'ส่งไปแล้ว '+p.subs+' เครื่อง ('+p.codes.join(', ')+') ถ้าไม่เด้ง ให้เช็กว่าเปิดแจ้งเตือนของเบราว์เซอร์/แอปในตั้งค่าโทรศัพท์'}
   catch(e){el.textContent='ไม่สำเร็จ: '+(e.message||e)}};
 $('pushX').onclick=()=>{$('pushBar').hidden=true;try{localStorage.setItem('evr-pushX',todayS())}catch(_){}};
-navigator.serviceWorker?.addEventListener('message',e=>{if(e.data&&e.data.go!=null)location.hash=e.data.go});
+navigator.serviceWorker?.addEventListener('message',e=>{if(!e.data)return;if(e.data.sync)sync(true);if(e.data.go!=null){if(location.hash==='#'+e.data.go)dispatchEvent(new HashChangeEvent('hashchange'));else location.hash=e.data.go}});
 
 /* ---------- install (PWA) ---------- */
 let deferred=null;
@@ -846,5 +870,6 @@ let h0=location.hash.slice(1);
 if(h0.startsWith('invite=')){startInvite(decodeURIComponent(h0.slice(7)))}else{
 if(h0.startsWith('chat=')){chatPeer=decodeURIComponent(h0.slice(5));h0='chat'}
 view=VIEWS.includes(h0)?h0:'tasks';
+try{const u=sessionStorage.getItem('evr-upd');if(u!=null){sessionStorage.removeItem('evr-upd');setTimeout(()=>{scrollTo(0,+u||0);toast('อัปเดตแอปเป็นเวอร์ชันใหม่แล้ว ✓')},300)}}catch(_){}
 if(token){showApp(true);VIEWS.forEach(k=>$('v-'+k).hidden=k!==view);if(loadSnap())setView(view);if(outbox.length)kickOutbox(800);else sync()}else showApp(false);
 }}
