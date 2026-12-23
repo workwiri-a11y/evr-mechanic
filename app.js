@@ -226,7 +226,7 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('di
 
 /* ---------- header & strip ---------- */
 function renderHead(){
-  H('meTag').v='<span class="av">'+esc((nick(me)||'?').slice(0,1))+'</span><span class="nm2">'+esc(nick(me))+'</span>'+(roles[members[me]?.role]?' <span class="role">'+esc(roles[members[me].role].name)+'</span>':'');
+  H('meTag').v='<span class="av">'+(members[me]?.photo?avHTML(me):esc((nick(me)||'?').slice(0,1)))+'</span><span class="nm2">'+esc(nick(me))+'</span>'+(roles[members[me]?.role]?' <span class="role">'+esc(roles[members[me].role].name)+'</span>':'');kickPhotos();
   $('moreSpon').hidden=!spons;$('moreAdmin').hidden=!(can('member.manage')||can('sys'));
   $('adminTab').hidden=!(can('member.manage')||can('sys'));
   document.querySelector('#tabs [data-v=spon]').hidden=!spons;
@@ -494,7 +494,30 @@ $('avTable').addEventListener('click',async e=>{const c=e.target.closest('.cell'
 $('wPrev').onclick=()=>{weekOff--;renderDays()};$('wNext').onclick=()=>{weekOff++;renderDays()};$('wNow').onclick=()=>{weekOff=0;renderDays()};
 
 /* ---------- team ---------- */
+/* ทำเนียบสมาชิก: รูป ชื่อ ตำแหน่ง ฝ่าย แยกตามฝ่าย */
+let teamTab='dir';
+$('teamTabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;teamTab=b.dataset.t;renderTeam()});
+function renderDir(){
+  const rank=m=>{const r=roles[m.role];return r&&r.perms.includes('sys')?0:m.role==='R_HEAD'?1:m.position?2:3};
+  const groups=(curTeam?[teams[curTeam]]:teamList()).filter(Boolean);
+  const card=([id,m])=>`<button class="pcard" data-id="${esc(id)}">${avHTML(id,'big')}<b>${esc(m.nick)}</b>${m.fullname?`<small>${esc(m.fullname)}</small>`:''}<span class="pos">${esc(m.position||roles[m.role]?.name||'สมาชิก')}</span>${tTag(m.team)}</button>`;
+  const orphan=memList().filter(([,m])=>!teams[m.team]);
+  H('dirList').v=groups.map(g=>{const L=memList().filter(([,m])=>m.team===g.id).sort((a,b)=>rank(a[1])-rank(b[1])||0);
+    return `<h2 class="gh">${tTag(g.id)} <span class="sub">${L.length} คน</span></h2><div class="dir">${L.map(card).join('')||'<div class="empty">ยังไม่มีสมาชิก</div>'}</div>`}).join('')+
+    (!curTeam&&orphan.length?`<h2 class="gh">ยังไม่มีฝ่าย</h2><div class="dir">${orphan.map(card).join('')}</div>`:'');
+  kickPhotos()}
+$('dirList').addEventListener('click',e=>{const b=e.target.closest('.pcard');if(b)openPerson(b.dataset.id)});
+function openPerson(id){const m=members[id];if(!m)return;
+  const L=(k,v)=>v?`<div class="vrow"><span class="k">${k}</span><span>${v}</span></div>`:'';
+  H('psBody').v=`<div class="pshead">${avHTML(id,'huge')}<div><h3>${esc(m.nick)}</h3>${m.fullname?`<div>${esc(m.fullname)}</div>`:''}<div class="pos">${esc(m.position||roles[m.role]?.name||'')}</div>${tTag(m.team)}</div></div>`+
+    (m.bio?`<p style="white-space:pre-wrap;margin:8px 0">${esc(m.bio)}</p>`:'')+
+    L('ปี / สาขา',esc(m.year||''))+L('ถนัด',esc(m.skill||''))+L('เบอร์',m.phone?`<a href="tel:${esc(m.phone)}">${esc(m.phone)}</a>`:'')+L('Line',esc(m.line||''));
+  $('psChat').hidden=id===me;$('psChat').onclick=()=>{$('dPerson').close();location.hash='chat='+encodeURIComponent(id)};
+  $('dPerson').showModal();kickPhotos()}
 function renderTeam(){
+  document.querySelectorAll('#teamTabs [data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===teamTab));
+  $('dirList').hidden=teamTab!=='dir';$('teamList').hidden=$('lateBox').hidden=teamTab==='dir';
+  if(teamTab==='dir'){renderDir();return}
   const td=todayS();renderLate();
   const groups=(curTeam?[teams[curTeam]]:teamList()).filter(Boolean);
   const orphan=memList().filter(([,m])=>!teams[m.team]);
@@ -675,11 +698,19 @@ function parseCSV(t){const out=[];let row=[],c='',q=false;t=t.replace(/^\ufeff/,
   if(c||row.length){row.push(c);out.push(row)}return out}
 
 /* ---------- my profile ---------- */
-$('meTag').onclick=()=>{const m=members[me]||{};$('meHead').textContent=(m.nick||'')+(teams[m.team]?' · '+teams[m.team].name:'');$('meEmail').value=m.email||'';$('mePhone').value=m.phone||'';$('meLine').value=m.line||'';$('meOld').value='';$('meNew').value='';pushStatus();$('dMe').showModal()};
+let mePhoto=null;
+$('meTag').onclick=()=>{const m=members[me]||{};mePhoto=null;$('meProf').hidden=bv<36;$('meFull').value=m.fullname||'';$('mePos').value=m.position||'';$('meYear').value=m.year||'';$('meSkill').value=m.skill||'';$('meBio').value=m.bio||'';
+  H('mePic').v=avHTML(me,'huge');kickPhotos();$('meHead').textContent=(m.nick||'')+(teams[m.team]?' · '+teams[m.team].name:'');$('meEmail').value=m.email||'';$('mePhone').value=m.phone||'';$('meLine').value=m.line||'';$('meOld').value='';$('meNew').value='';pushStatus();$('dMe').showModal()};
 $('fMe').addEventListener('submit',async e=>{e.preventDefault();const m=members[me]||{};
   const p={member:{...m,id:me,email:$('meEmail').value.trim(),phone:$('mePhone').value.trim(),line:$('meLine').value.trim()}};
+  if(bv>=36){Object.assign(p.member,{fullname:$('meFull').value.trim(),position:$('mePos').value.trim(),year:$('meYear').value.trim(),skill:$('meSkill').value.trim(),bio:$('meBio').value.trim()});if(mePhoto)p.photo=mePhoto}
   if($('meNew').value){p.password=$('meNew').value;p.oldPassword=$('meOld').value}
-  $('dMe').close();if(!await act('saveMember',p,()=>'บันทึกแล้ว')){$('dMe').showModal();toast(act.err)}});
+  const ph=p.photo;$('dMe').close();const j=await act('saveMember',p,()=>'บันทึกแล้ว');
+  if(!j){$('dMe').showModal();toast(act.err,true);return}
+  if(ph){const nid=members[me]?.photo;if(nid){phCache.set(nid,ph);try{(await caches.open('evr-img')).put('ph-'+nid,new Response(ph)).catch(()=>{})}catch(_){}}render()}});
+$('mePicBtn').onclick=()=>$('mePicF').click();$('mePic').onclick=()=>$('mePicF').click();
+$('mePicF').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  try{mePhoto=await shrinkTo(f,480,0.82)}catch(_){toast('เปิดรูปนี้ไม่ได้',true);return}$('mePic').innerHTML=`<img class="ph huge" src="${mePhoto}" alt="">`});
 $('logout').onclick=async()=>{$('dMe').close();try{await call('logout')}catch(_){}logoutLocal()};
 
 /* ---------- admin: members, roles, teams ---------- */
@@ -862,6 +893,19 @@ $('cBack').onclick=()=>{chatPeer=null;renderChat()};
 $('cSearch').addEventListener('input',e=>{cq=e.target.value;renderChat()});
 $('cText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&innerWidth>700){e.preventDefault();$('fChat').requestSubmit()}});
 $('cText').addEventListener('input',e=>{const t=e.target;t.style.height='auto';t.style.height=Math.min(120,t.scrollHeight)+'px'});
+/* รูปโปรไฟล์: โหลดทีละหลายรูปในคำขอเดียว เก็บไว้ในเครื่อง */
+const phCache=new Map(),phLoading=new Set();
+function avHTML(id,cls){const m=members[id]||{},ph=m.photo,c=ph&&phCache.get(ph);
+  return ph?`<img class="ph ${cls||''}" data-ph="${esc(ph)}" ${c?`src="${c}"`:''} alt="${esc(m.nick||'')}">`:`<span class="ph none ${cls||''}">${esc((m.nick||'?').slice(0,1))}</span>`}
+async function loadPhotos(){const els=[...document.querySelectorAll('img.ph[data-ph]:not([src])')];if(!els.length)return;
+  const need=[...new Set(els.map(e=>e.dataset.ph))].filter(id=>!phLoading.has(id));if(!need.length)return;
+  const set=(id,d)=>{phCache.set(id,d);document.querySelectorAll(`img.ph[data-ph="${CSS.escape(id)}"]`).forEach(x=>x.src=d)};
+  const miss=[];let c=null;try{c=await caches.open('evr-img')}catch(_){}
+  for(const id of need){let d=null;if(c){try{const r0=await c.match('ph-'+id);if(r0)d=await r0.text()}catch(_){}}if(d)set(id,d);else miss.push(id)}
+  if(!miss.length)return;miss.forEach(id=>phLoading.add(id));
+  try{const j=await call('photos',{ids:miss},45000);for(const [id,d] of Object.entries(j.photos||{})){set(id,d);if(c)c.put('ph-'+id,new Response(d)).catch(()=>{})}}catch(_){}
+  finally{miss.forEach(id=>phLoading.delete(id))}}
+function kickPhotos(){clearTimeout(kickPhotos.t);kickPhotos.t=setTimeout(loadPhotos,80)}
 /* รูปในแชท: ย่อในเครื่องก่อนส่ง เก็บไว้ในเครื่องเพื่อเปิดซ้ำได้ทันที */
 const imgCache=new Map(),imgLoading=new Set();
 async function loadImgs(){
@@ -871,9 +915,10 @@ async function loadImgs(){
       if(!d){try{d=(await call(act0,{img:id},45000)).data;try{(await caches.open('evr-img')).put('img-'+id,new Response(d)).catch(()=>{})}catch(_){}}catch(_){}}
       imgLoading.delete(id);if(d){imgCache.set(id,d);document.querySelectorAll(`img.cimg[data-img="${CSS.escape(id)}"]`).forEach(x=>x.src=d)}})()}
 }
-async function shrink(file){const url=URL.createObjectURL(file);try{const im=new Image();im.src=url;await im.decode();
-  const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
-  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.8)}finally{URL.revokeObjectURL(url)}}
+async function shrink(file){return shrinkTo(file,1600,0.8)}
+async function shrinkTo(file,max,q){const url=URL.createObjectURL(file);try{const im=new Image();im.src=url;await im.decode();
+  const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}finally{URL.revokeObjectURL(url)}}
 $('cPic').onclick=()=>$('cFile').click();
 $('cFile').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';const to=chatPeer;if(!f||!to)return;
   let data;try{data=await shrink(f)}catch(_){toast('เปิดรูปนี้ไม่ได้ ลองรูปอื่น');return}

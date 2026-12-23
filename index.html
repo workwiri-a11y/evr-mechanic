@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="EVR">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=42">
+<link rel="stylesheet" href="styles.css?v=43">
 </head>
 <body>
 <div class="login" id="loginView" hidden>
@@ -148,7 +148,7 @@
     <div id="newsList"></div>
   </section>
 
-  <section id="v-team" hidden><div id="lateBox"></div><div id="teamList" class="list"></div></section>
+  <section id="v-team" hidden><div class="tools" id="teamTabs"><button class="f" data-t="dir" aria-pressed="true">ทำเนียบ</button><button class="f" data-t="load" aria-pressed="false">ภาระงาน</button></div><div id="dirList"></div><div id="lateBox"></div><div id="teamList" class="list"></div></section>
 
   <section id="v-admin" hidden>
     <div id="memSec">
@@ -260,6 +260,8 @@
   <label>บอกคนตรวจ (ถ้ามี)<textarea id="sbNote" placeholder="เช่น ทำครบแล้ว รอเช็กแรงบิด"></textarea></label>
   <div class="dfoot"><button type="button" class="btn" data-close>ยกเลิก</button><button type="submit" class="btn pri">ส่งให้ตรวจ</button></div>
 </form></dialog>
+<dialog id="dPerson"><div class="vwrap"><div id="psBody"></div>
+  <div class="dfoot"><button type="button" class="btn pri" id="psChat">💬 แชท</button><button type="button" class="btn" data-close>ปิด</button></div></div></dialog>
 <dialog id="dBack"><form id="fBack">
   <h3>ส่งกลับให้แก้</h3>
   <p id="bkTask" class="box"></p>
@@ -310,6 +312,12 @@
 
 <dialog id="dMe"><form id="fMe">
   <h3 id="meHead"></h3>
+  <div id="meProf" class="meprof" hidden>
+    <div class="mepic"><button type="button" id="mePic" class="mepicbtn" aria-label="เปลี่ยนรูปโปรไฟล์"></button><button type="button" class="btn" id="mePicBtn">📷 เปลี่ยนรูป</button><input type="file" id="mePicF" accept="image/*" hidden></div>
+    <div class="row2"><label>ชื่อ-นามสกุล<input id="meFull" maxlength="100"></label><label>ตำแหน่ง<input id="mePos" maxlength="80" placeholder="เช่น หัวหน้าฝ่ายไฟฟ้า"></label></div>
+    <div class="row2"><label>ปี / สาขา<input id="meYear"></label><label>ถนัดด้าน<input id="meSkill"></label></div>
+    <label>แนะนำตัว<textarea id="meBio" maxlength="500" rows="2"></textarea></label>
+  </div>
   <label>อีเมล (รับแจ้งเตือน)<input id="meEmail" type="email" inputmode="email"></label>
   <div class="row2">
     <label>เบอร์โทร<input id="mePhone" inputmode="tel"></label>
@@ -468,7 +476,7 @@
 <div class="toast" id="toast" role="status"></div>
 <div class="obbar" id="obBar" hidden><span id="obTxt"></span><button type="button" class="mini" id="obGo">ส่งเดี๋ยวนี้</button></div>
 <button class="chatpop" id="chatPop" hidden aria-live="polite"></button>
-<script src="config.js?v=42"></script>
-<script src="app.js?v=42"></script>
+<script src="config.js?v=43"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>
