@@ -41,14 +41,19 @@ const blocker=t=>t.after&&tasks[t.after]&&tasks[t.after].status!=='done'?t.after
 const daysLeft=t=>{if(!t.due||t.status==='done')return null;return Math.round((parse(t.due)-parse(todayS()))/864e5)};
 const can=p=>perms.includes('sys')||perms.includes(p);
 const myTeam=()=>members[me]?.team||'';
-const canEditT=team=>can('task.edit_all')||(can('task.edit_team')&&team===myTeam());
-const canAssignT=team=>can('task.assign_all')||(can('task.assign_team')&&team===myTeam());
+/* คนเดียวอยู่ได้สองฝ่าย: ฝ่ายหลัก + ฝ่ายที่สอง (ผู้ดูแลระบบตั้ง) */
+const mTeams=m=>m?[m.team,m.team2].filter(Boolean):[];
+const isMine=team=>!!team&&mTeams(members[me]).includes(team);
+const tTags=m=>mTeams(m).map(tTag).join('');
+const canEditT=team=>can('task.edit_all')||(can('task.edit_team')&&isMine(team));
+const canAssignT=team=>can('task.assign_all')||(can('task.assign_team')&&isMine(team));
 const canStatus=t=>canEditT(t.team)||holder(t)===me||t.helper===me;
 const teamList=()=>Object.values(teams).sort((a,b)=>a.ord-b.ord);
 const teamName=id=>teams[id]?.name||'';
 const roleList=()=>Object.values(roles).sort((a,b)=>a.ord-b.ord);
 const isSysRole=id=>roles[id]?.perms.includes('sys');
 const inTeam=team=>!curTeam||team===curTeam;
+const mIn=m=>!curTeam||mTeams(m).includes(curTeam);
 const tTag=id=>teams[id]?`<span class="tag" style="--tc:${esc(teams[id].color)}">${esc(teams[id].name)}</span>`:'';
 const baht=n=>Number(n||0).toLocaleString('th-TH')+' ฿';
 
@@ -240,7 +245,7 @@ function renderHead(){
 }
 function renderStrip(){
   const td=todayS(),open=taskList().filter(([,t])=>t.status!=='done'&&inTeam(t.team));
-  const inToday=memList().filter(([id,m])=>inTeam(m.team)&&['y','h'].includes(avail[id]?.[td]));
+  const inToday=memList().filter(([id,m])=>mIn(m)&&['y','h'].includes(avail[id]?.[td]));
   const late=open.filter(([,t])=>daysLeft(t)<0).length,soon=open.filter(([,t])=>daysLeft(t)===1||daysLeft(t)===0).length;
   const pend=reqs.filter(r=>r.status==='pending').length,mine=open.filter(([,t])=>holder(t)===me).length;
   H('strip').v=`<span><span class="k">วันนี้เข้า</span> ${inToday.length?inToday.map(([id])=>`<span class="chip ${avail[id][td]==='h'?'h':''}">${esc(nick(id))}</span>`).join(' '):'<span class="k">-</span>'}</span>
@@ -479,7 +484,7 @@ $('pPrev').onclick=()=>{planOff--;renderPlan()};$('pNext').onclick=()=>{planOff+
 /* ---------- availability ---------- */
 function renderDays(){
   const s=monday(weekOff),ds=[...Array(7)].map((_,i)=>{const d=new Date(s);d.setDate(s.getDate()+i);return d});
-  const td=todayS(),ms=memList().filter(([,m])=>inTeam(m.team));
+  const td=todayS(),ms=memList().filter(([,m])=>mIn(m));
   $('wLabel').textContent=thDate(ymd(ds[0]))+' – '+thDate(ymd(ds[6]));
   const head='<thead><tr><th></th>'+ds.map(d=>`<th class="${ymd(d)===td?'t':''}">${DAYS[d.getDay()]} ${d.getDate()}</th>`).join('')+'</tr></thead>';
   const body='<tbody>'+ms.map(([id,m])=>{const ok=can('avail.edit_others')||id===me;return '<tr><th class="nm '+(id===me?'mine':'')+'">'+esc(m.nick)+'</th>'+ds.map(d=>{const v=avail[id]?.[ymd(d)]||'';
@@ -500,16 +505,16 @@ $('teamTabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');
 function renderDir(){
   const rank=m=>{const r=roles[m.role];return r&&r.perms.includes('sys')?0:m.role==='R_HEAD'?1:m.position?2:3};
   const groups=(curTeam?[teams[curTeam]]:teamList()).filter(Boolean);
-  const card=([id,m])=>`<button class="pcard" data-id="${esc(id)}">${avHTML(id,'big')}<b>${esc(m.nick)}</b>${m.fullname?`<small>${esc(m.fullname)}</small>`:''}<span class="pos">${esc(m.position||roles[m.role]?.name||'สมาชิก')}</span>${tTag(m.team)}</button>`;
+  const card=([id,m])=>`<button class="pcard" data-id="${esc(id)}">${avHTML(id,'big')}<b>${esc(m.nick)}</b>${m.fullname?`<small>${esc(m.fullname)}</small>`:''}<span class="pos">${esc(m.position||roles[m.role]?.name||'สมาชิก')}</span>${tTags(m)}</button>`;
   const orphan=memList().filter(([,m])=>!teams[m.team]);
-  H('dirList').v=groups.map(g=>{const L=memList().filter(([,m])=>m.team===g.id).sort((a,b)=>rank(a[1])-rank(b[1])||0);
+  H('dirList').v=groups.map(g=>{const L=memList().filter(([,m])=>mTeams(m).includes(g.id)).sort((a,b)=>rank(a[1])-rank(b[1])||0);
     return `<h2 class="gh">${tTag(g.id)} <span class="sub">${L.length} คน</span></h2><div class="dir">${L.map(card).join('')||'<div class="empty">ยังไม่มีสมาชิก</div>'}</div>`}).join('')+
     (!curTeam&&orphan.length?`<h2 class="gh">ยังไม่มีฝ่าย</h2><div class="dir">${orphan.map(card).join('')}</div>`:'');
   kickPhotos()}
 $('dirList').addEventListener('click',e=>{const b=e.target.closest('.pcard');if(b)openPerson(b.dataset.id)});
 function openPerson(id){const m=members[id];if(!m)return;
   const L=(k,v)=>v?`<div class="vrow"><span class="k">${k}</span><span>${v}</span></div>`:'';
-  H('psBody').v=`<div class="pshead">${avHTML(id,'huge')}<div><h3>${esc(m.nick)}</h3>${m.fullname?`<div>${esc(m.fullname)}</div>`:''}<div class="pos">${esc(m.position||roles[m.role]?.name||'')}</div>${tTag(m.team)}</div></div>`+
+  H('psBody').v=`<div class="pshead">${avHTML(id,'huge')}<div><h3>${esc(m.nick)}</h3>${m.fullname?`<div>${esc(m.fullname)}</div>`:''}<div class="pos">${esc(m.position||roles[m.role]?.name||'')}</div>${tTags(m)}</div></div>`+
     (m.bio?`<p style="white-space:pre-wrap;margin:8px 0">${esc(m.bio)}</p>`:'')+
     L('ปี / สาขา',esc(m.year||''))+L('ถนัด',esc(m.skill||''))+L('เบอร์',m.phone?`<a href="tel:${esc(m.phone)}">${esc(m.phone)}</a>`:'')+L('Line',esc(m.line||''));
   $('psChat').hidden=id===me;$('psChat').onclick=()=>{$('dPerson').close();location.hash='chat='+encodeURIComponent(id)};
@@ -528,7 +533,7 @@ function renderTeam(){
     return `<div class="mrow"><span><span class="nm">${esc(m.nick)}</span> <span class="chip h">${esc(roles[m.role]?.name||'')}</span><span class="sub" style="display:block">${esc([m.year,m.skill].filter(Boolean).join(' · '))}</span></span>
       <span class="hide sub">${esc([m.phone,m.line&&('Line '+m.line)].filter(Boolean).join(' · '))}</span>
       <span class="nums"><span>ถือ ${open.length}</span>${stuck?`<span class="bad">ค้าง ${stuck}</span>`:''}${late?`<span class="bad">เลย ${late}</span>`:''}${(()=>{const n=lates.filter(l=>l.member===id).length;return n?`<span class="chip h" title="เคยส่งงานเลยกำหนด">เคยเลย ${n}</span>`:''})()}${pend?`<span class="bad">รอตอบ ${pend}</span>`:''}${v?`<span class="chip ${v==='h'?'h':v==='n'?'n':''}">วันนี้ ${SYM[v]}</span>`:''}</span><span></span></div>`};
-  H('teamList').v=groups.map(g=>{const L=memList().filter(([,m])=>m.team===g.id);
+  H('teamList').v=groups.map(g=>{const L=memList().filter(([,m])=>mTeams(m).includes(g.id));
     return `<h2 class="gh">${tTag(g.id)} <span class="sub">${L.length} คน</span></h2>`+(L.length?L.map(one).join(''):'<div class="empty">ยังไม่มีสมาชิก</div>')}).join('')+
     (!curTeam&&orphan.length?'<h2 class="gh">ยังไม่มีฝ่าย</h2>'+orphan.map(one).join(''):'');
 }
@@ -702,7 +707,7 @@ function parseCSV(t){const out=[];let row=[],c='',q=false;t=t.replace(/^\ufeff/,
 /* ---------- my profile ---------- */
 let mePhoto=null;
 $('meTag').onclick=()=>{const m=members[me]||{};mePhoto=null;$('repBox').hidden=!(bv>=38&&can('report.view'));$('meProf').hidden=bv<36;$('meFull').value=m.fullname||'';$('mePos').value=m.position||'';$('meYear').value=m.year||'';$('meSkill').value=m.skill||'';$('meBio').value=m.bio||'';
-  H('mePic').v=avHTML(me,'huge');kickPhotos();$('meHead').textContent=(m.nick||'')+(teams[m.team]?' · '+teams[m.team].name:'');$('meEmail').value=m.email||'';$('mePhone').value=m.phone||'';$('meLine').value=m.line||'';$('meOld').value='';$('meNew').value='';pushStatus();$('dMe').showModal()};
+  H('mePic').v=avHTML(me,'huge');kickPhotos();$('meHead').textContent=(m.nick||'')+(mTeams(m).length?' · '+mTeams(m).map(teamName).join(' + '):'');$('meEmail').value=m.email||'';$('mePhone').value=m.phone||'';$('meLine').value=m.line||'';$('meOld').value='';$('meNew').value='';pushStatus();$('dMe').showModal()};
 $('fMe').addEventListener('submit',async e=>{e.preventDefault();const m=members[me]||{};
   const p={member:{...m,id:me,email:$('meEmail').value.trim(),phone:$('mePhone').value.trim(),line:$('meLine').value.trim()}};
   if(bv>=36){Object.assign(p.member,{fullname:$('meFull').value.trim(),position:$('mePos').value.trim(),year:$('meYear').value.trim(),skill:$('meSkill').value.trim(),bio:$('meBio').value.trim()});if(mePhoto)p.photo=mePhoto}
@@ -721,7 +726,7 @@ function renderAdmin(){
   $('memSec').hidden=!can('member.manage');
   $('impAllTeam').innerHTML='<option value="">ตั้งฝ่ายให้ทุกคน…</option>'+teamList().map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
   H('memTeams').v=[['','ทุกฝ่าย'],...teamList().map(t=>[t.id,t.name])].map(([id,n])=>`<button class="f" data-t="${esc(id)}" aria-pressed="${memTeam===id}">${esc(n)} <small>${memList().filter(([,m])=>!id||m.team===id).length}</small></button>`).join('');
-  H('memAdmin').v=memList().filter(([id,m])=>!memTeam||m.team===memTeam||keepMem.has(id)).map(([id,m])=>`<div class="mrow" data-id="${esc(id)}"><span><span class="nm">${esc(m.nick)}</span> ${tTag(m.team)} <span class="chip h">${esc(roles[m.role]?.name||'-')}</span></span>
+  H('memAdmin').v=memList().filter(([id,m])=>!memTeam||mTeams(m).includes(memTeam)||keepMem.has(id)).map(([id,m])=>`<div class="mrow" data-id="${esc(id)}"><span><span class="nm">${esc(m.nick)}</span> ${tTags(m)} <span class="chip h">${esc(roles[m.role]?.name||'-')}</span></span>
     <span class="sub">ชื่อผู้ใช้: <b>${m.username?esc(m.username):'<span class="wait">ยังไม่ตั้ง</span>'}</b>${m.hasPass?'':' · <span class="wait">ยังไม่มีรหัส</span>'}</span>
     <span class="sub hide">${m.email?esc(m.email):'<span class="wait">ไม่มีอีเมล</span>'}</span>
     <span class="acts">${m.email?`<button class="mini" data-a="inv" title="ส่งอีเมลให้กดเข้าแอปและตั้งรหัส">ส่งลิงก์</button>`:''}<button class="mini" data-a="edit">แก้ไข</button></span></div>`).join('')||'<div class="empty">ไม่มีสมาชิกในฝ่ายนี้</div>';
@@ -732,7 +737,7 @@ function renderAdmin(){
   H('roleTable').v='<thead><tr><th></th>'+R.map(r=>`<th><button class="rname" data-r="${esc(r.id)}">${esc(r.name)} ✎</button><small>${memList().filter(([,m])=>m.role===r.id).length} คน</small></th>`).join('')+'</tr></thead><tbody>'+
     allPerms.filter(p=>p!=='sys').map(p=>'<tr><th class="pl">'+esc(PERM_L[p]||p)+'</th>'+R.map(r=>{const full=r.perms.includes('sys');
       return `<td><input type="checkbox" data-r="${esc(r.id)}" data-p="${esc(p)}" ${full||r.perms.includes(p)?'checked':''} ${full?'disabled':''} aria-label="${esc(r.name)}: ${esc(PERM_L[p]||p)}"></td>`}).join('')+'</tr>').join('')+'</tbody>';
-  H('teamAdmin').v=teamList().map(t=>`<div class="mrow" data-id="${esc(t.id)}"><span>${tTag(t.id)}</span><span class="sub">${memList().filter(([,m])=>m.team===t.id).length} คน · ${Object.values(tasks).filter(x=>x.team===t.id&&x.status!=='done').length} งานค้าง</span><span></span><span class="acts"><button class="mini" data-a="edit">แก้ไข</button></span></div>`).join('');
+  H('teamAdmin').v=teamList().map(t=>`<div class="mrow" data-id="${esc(t.id)}"><span>${tTag(t.id)}</span><span class="sub">${memList().filter(([,m])=>mTeams(m).includes(t.id)).length} คน · ${Object.values(tasks).filter(x=>x.team===t.id&&x.status!=='done').length} งานค้าง</span><span></span><span class="acts"><button class="mini" data-a="edit">แก้ไข</button></span></div>`).join('');
 }
 /* ติ๊กสิทธิ์: เห็นผลทันที แล้วรวมหลายติ๊กส่งครั้งเดียว ส่งทีละรอบต่อบทบาท (ไม่ให้คำขอแซงกันจนสิทธิ์เพี้ยน) */
 const roleQ={};
@@ -769,6 +774,7 @@ function openMem(id){
   $('mHead').textContent=id?'แก้ไข '+m.nick:'เพิ่มสมาชิก';$('mErr').hidden=true;
   $('mNick').value=m.nick||'';$('mUser').value=m.username||'';$('mPass').value='';
   opts($('mTeam'),teamList().map(t=>[t.id,t.name]),m.team||'');
+  opts($('mTeam2'),[['','— ไม่มี —'],...teamList().map(t=>[t.id,t.name])],m.team2||'');$('mTeam2L').hidden=!(bv>=39&&can('sys'));
   opts($('mRole'),roleList().filter(r=>can('sys')||!r.perms.includes('sys')||r.id===m.role).map(r=>[r.id,r.name]),m.role||'R_MEMBER');
   $('mRole').disabled=!can('sys')&&isSysRole(m.role);
   $('mPassHint').textContent=id&&m.hasPass?'เว้นว่าง = ใช้รหัสเดิม':'ยังไม่มีรหัส';
@@ -823,7 +829,7 @@ $('fImp').addEventListener('submit',async e=>{e.preventDefault();if(!impRows.len
   }
   $('dImp').close();toast('บันทึกแล้ว '+ok+' คน'+(bad.length?' · ไม่สำเร็จ: '+bad.join(', '):''));await sync(true)});
 $('fMem').addEventListener('submit',async e=>{e.preventDefault();
-  const p={member:{id:editM||'',nick:$('mNick').value.trim(),username:$('mUser').value.trim(),team:$('mTeam').value,role:$('mRole').disabled?'':$('mRole').value,email:$('mEmail').value.trim(),year:$('mYear').value.trim(),skill:$('mSkill').value.trim(),phone:$('mPhone').value.trim(),line:$('mLine').value.trim()}};
+  const p={member:{id:editM||'',nick:$('mNick').value.trim(),username:$('mUser').value.trim(),team:$('mTeam').value,...(bv>=39&&can('sys')?{team2:$('mTeam2').value===$('mTeam').value?'':$('mTeam2').value}:{}),role:$('mRole').disabled?'':$('mRole').value,email:$('mEmail').value.trim(),year:$('mYear').value.trim(),skill:$('mSkill').value.trim(),phone:$('mPhone').value.trim(),line:$('mLine').value.trim()}};
   if($('mPass').value)p.password=$('mPass').value;
   // เช็กชื่อซ้ำก่อนส่ง บอกในหน้าต่างเลยว่าซ้ำกับใคร (ไม่ต้องรอหลังบ้าน)
   const un=p.member.username.toLowerCase(),dup=memList().find(([i,m])=>i!==editM&&(m.nick===p.member.nick||(un&&(m.username||'').toLowerCase()===un)));
@@ -956,7 +962,7 @@ $('nImgs').addEventListener('click',e=>{const b=e.target.closest('button[data-i]
 /* เลือกรายคน (หลังบ้านเวอร์ชัน 32 ขึ้นไป) */
 const nPick=new Set();
 function renderPick(){const all=can('news.all'),q=$('nSearch').value.trim().toLowerCase();
-  const L=memList().filter(([i,m])=>i!==me&&(all||m.team===myTeam())&&(!q||(m.nick||'').toLowerCase().includes(q)||teamName(m.team).toLowerCase().includes(q)));
+  const L=memList().filter(([i,m])=>i!==me&&(all||mTeams(m).some(isMine))&&(!q||(m.nick||'').toLowerCase().includes(q)||teamName(m.team).toLowerCase().includes(q)));
   H('nPeople').v=L.map(([i,m])=>`<label class="pk${nPick.has(i)?' on':''}"><input type="checkbox" data-id="${esc(i)}" ${nPick.has(i)?'checked':''}>${esc(m.nick)} <small>${esc(teamName(m.team))}</small></label>`).join('')||'<div class="empty">ไม่พบชื่อ</div>';
   $('nCount').textContent=nPick.size?'เลือกแล้ว '+nPick.size+' คน: '+[...nPick].map(nick).join(', '):'ยังไม่ได้เลือก'}
 $('nTeam').addEventListener('change',()=>{const p=$('nTeam').value==='__pick';$('nPick').hidden=!p;if(p)renderPick()});

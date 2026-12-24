@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="EVR">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=45">
+<link rel="stylesheet" href="styles.css?v=46">
 </head>
 <body>
 <div class="login" id="loginView" hidden>
@@ -352,6 +352,7 @@
     <label>ตั้งรหัสผ่านใหม่ <small id="mPassHint"></small><input id="mPass" type="text" autocomplete="off"></label>
     <label>ฝ่าย<select id="mTeam"></select></label>
   </div>
+  <label id="mTeam2L" hidden>ฝ่ายที่สอง <small>คนนี้อยู่อีกฝ่ายด้วย (ตั้งได้เฉพาะผู้ดูแลระบบ)</small><select id="mTeam2"></select></label>
   <label>บทบาท <small>กำหนดว่าทำอะไรได้บ้าง ตั้งได้ในหน้าตั้งค่า</small><select id="mRole"></select></label>
   <label>อีเมล (รับแจ้งเตือน)<input id="mEmail" type="email" inputmode="email"></label>
   <div class="row2">
@@ -486,7 +487,7 @@
 <div class="toast" id="toast" role="status"></div>
 <div class="obbar" id="obBar" hidden><span id="obTxt"></span><button type="button" class="mini" id="obGo">ส่งเดี๋ยวนี้</button></div>
 <button class="chatpop" id="chatPop" hidden aria-live="polite"></button>
-<script src="config.js?v=45"></script>
-<script src="app.js?v=45"></script>
+<script src="config.js?v=46"></script>
+<script src="app.js?v=46"></script>
 </body>
 </html>
