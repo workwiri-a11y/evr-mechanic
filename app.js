@@ -52,8 +52,12 @@ const teamList=()=>Object.values(teams).sort((a,b)=>a.ord-b.ord);
 const teamName=id=>teams[id]?.name||'';
 const roleList=()=>Object.values(roles).sort((a,b)=>a.ord-b.ord);
 const isSysRole=id=>roles[id]?.perms.includes('sys');
-const inTeam=team=>!curTeam||team===curTeam;
-const mIn=m=>!curTeam||mTeams(m).includes(curTeam);
+/* '@mine' = ทุกฝ่ายของฉัน (คนที่อยู่สองฝ่ายเห็นงานของทั้งสองฝ่ายรวมกัน) */
+const MINE='@mine';
+const realCur=()=>curTeam===MINE?'':curTeam;
+const curList=()=>curTeam===MINE?mTeams(members[me]):curTeam?[curTeam]:null;
+const inTeam=team=>!curTeam||(curTeam===MINE?isMine(team):team===curTeam);
+const mIn=m=>!curTeam||mTeams(m).some(x=>curTeam===MINE?isMine(x):x===curTeam);
 const tTag=id=>teams[id]?`<span class="tag" style="--tc:${esc(teams[id].color)}">${esc(teams[id].name)}</span>`:'';
 const baht=n=>Number(n||0).toLocaleString('th-TH')+' ฿';
 
@@ -149,7 +153,10 @@ function apply(j){
   members={};j.members.forEach(m=>members[m.id]=m);
   teams={};(j.teams||[]).forEach(t=>teams[t.id]=t);roles={};(j.roles||[]).forEach(r=>roles[r.id]=r);buys=j.purchases||[];
   if(j.spSame&&spons){}else{spons=j.sponsors||null;sv=spons?j.sv||'':''}
-  if(curTeam==null||(curTeam&&!teams[curTeam]))curTeam=myTeam();
+  {const multi=mTeams(members[me]).length>1;
+   if(curTeam==null||(curTeam===MINE&&!multi)||(curTeam&&curTeam!==MINE&&!teams[curTeam]))curTeam=multi?MINE:myTeam();
+   // ได้ฝ่ายที่สองครั้งแรก: เปลี่ยนไปดูทั้งสองฝ่ายให้เลย
+   try{if(multi&&!localStorage.getItem('evr-two')){localStorage.setItem('evr-two','1');if(curTeam===myTeam()){curTeam=MINE;localStorage.setItem('evr-team',MINE)}}}catch(_){}}
   tasks={};j.tasks.forEach(t=>tasks[t.id]=t);
   avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];newMsgs();tchat=j.taskChat||tchat||[];if(typeof renderTChat==='function'&&$('dView').open)renderTChat();news=j.news||[];lates=j.late||[];if(j.push)pushKey=j.push;bv=j.bv||0;if(j.sheet){$('sheetLink').href=j.sheet;$('sheetLink').hidden=false}
   if(!newsSeen){try{newsSeen=Number(localStorage.getItem('evr-newsSeen:'+me))||0}catch(_){}if(!newsSeen){newsSeen=Date.now();try{localStorage.setItem('evr-newsSeen:'+me,newsSeen)}catch(_){}}}
@@ -235,8 +242,8 @@ function renderHead(){
   $('moreSpon').hidden=!spons;$('moreAdmin').hidden=!(can('member.manage')||can('sys'));
   $('adminTab').hidden=!(can('member.manage')||can('sys'));
   document.querySelector('#tabs [data-v=spon]').hidden=!spons;
-  $('addTask').hidden=!canEditT(curTeam||myTeam());$('addBuy').hidden=!can('buy.request');
-  const ts=$('teamSel');H('teamSel').v='<option value="">ทุกฝ่าย</option>'+teamList().map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');ts.value=curTeam||'';
+  $('addTask').hidden=!(curList()||[myTeam()]).some(canEditT)&&!canEditT(myTeam());$('addBuy').hidden=!can('buy.request');
+  const ts=$('teamSel');H('teamSel').v=(mTeams(members[me]).length>1?`<option value="${MINE}">ฝ่ายของฉัน (${mTeams(members[me]).length})</option>`:'')+'<option value="">ทุกฝ่าย</option>'+teamList().map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');ts.value=curTeam||'';
   const cu=msgs.filter(m=>m.to===me&&!m.read).length;['chatN','chatN2'].forEach(k=>{$(k).hidden=!cu;$(k).textContent=cu});try{if(navigator.setAppBadge){cu?navigator.setAppBadge(cu):navigator.clearAppBadge()}}catch(_){}
   const nn=view==='news'?0:news.filter(x=>x.ts>newsSeen&&x.by!==me).length;['newsN','newsN2'].forEach(k=>{$(k).hidden=!nn;$(k).textContent=nn});
   $('addNews').hidden=!(can('news.team')||can('news.all'));
@@ -276,7 +283,7 @@ function rowHTML(id,t){
   return `<div class="row p${p} ${t.status==='done'?'done':''}" data-id="${esc(id)}">
     <span class="s c${p}"></span><span class="tid">${esc(id)}</span>
     <span class="ttl" title="${esc(t.title)}">${esc(t.title)}${t.reviewNote&&t.status!=='done'&&t.status!=='review'?`<small class="fix">ต้องแก้: ${esc(t.reviewNote)}</small>`:b&&t.status!=='done'?`<small class="wait">รอ ${esc(b)} เสร็จก่อน</small>`:t.note?`<small>${esc(t.note)}</small>`:''}</span>
-    <span class="part">${curTeam?esc(t.part||''):tTag(t.team)}</span>${who}${due}${st}<span class="acts">${acts}</span></div>`;
+    <span class="part">${realCur()?esc(t.part||''):tTag(t.team)}</span>${who}${due}${st}<span class="acts">${acts}</span></div>`;
 }
 function renderTasks(){
   let L=taskList().filter(([,t])=>inTeam(t.team));
@@ -415,7 +422,7 @@ function openTask(id,assign){
   editT=id;const t=id?tasks[id]:{prio:3,status:'todo'};
   $('tHead').textContent=assign?'สั่งงาน '+id:id?'แก้ไข '+id:'งานใหม่';
   $('tTitle').value=t.title||'';$('tP'+(t.prio||3)).checked=true;
-  const tm=t.team||(curTeam&&canEditT(curTeam)?curTeam:myTeam());
+  const tm=t.team||(realCur()&&canEditT(realCur())?realCur():(curList()||[]).find(canEditT)||myTeam());
   opts($('tTeam'),teamList().filter(x=>canEditT(x.id)||x.id===t.team).map(x=>[x.id,x.name]),tm);$('tTeam').disabled=!!id&&!can('task.edit_all');
   $('tPart').value=t.part||'';$('partList').innerHTML=[...new Set([...PARTS,...Object.values(tasks).map(x=>x.part).filter(Boolean)])].map(p=>`<option value="${esc(p)}">`).join('');
   const ms=memList().map(([i,m])=>[i,m.nick]);
@@ -504,7 +511,7 @@ let teamTab='dir';
 $('teamTabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;teamTab=b.dataset.t;renderTeam()});
 function renderDir(){
   const rank=m=>{const r=roles[m.role];return r&&r.perms.includes('sys')?0:m.role==='R_HEAD'?1:m.position?2:3};
-  const groups=(curTeam?[teams[curTeam]]:teamList()).filter(Boolean);
+  const groups=(curList()?curList().map(x=>teams[x]):teamList()).filter(Boolean);
   const card=([id,m])=>`<button class="pcard" data-id="${esc(id)}">${avHTML(id,'big')}<b>${esc(m.nick)}</b>${m.fullname?`<small>${esc(m.fullname)}</small>`:''}<span class="pos">${esc(m.position||roles[m.role]?.name||'สมาชิก')}</span>${tTags(m)}</button>`;
   const orphan=memList().filter(([,m])=>!teams[m.team]);
   H('dirList').v=groups.map(g=>{const L=memList().filter(([,m])=>mTeams(m).includes(g.id)).sort((a,b)=>rank(a[1])-rank(b[1])||0);
@@ -524,7 +531,7 @@ function renderTeam(){
   $('dirList').hidden=teamTab!=='dir';$('teamList').hidden=$('lateBox').hidden=teamTab==='dir';
   if(teamTab==='dir'){renderDir();return}
   const td=todayS();renderLate();
-  const groups=(curTeam?[teams[curTeam]]:teamList()).filter(Boolean);
+  const groups=(curList()?curList().map(x=>teams[x]):teamList()).filter(Boolean);
   const orphan=memList().filter(([,m])=>!teams[m.team]);
   const one=([id,m])=>{
     const open=taskList().filter(([,t])=>t.status!=='done'&&holder(t)===id);
@@ -585,7 +592,7 @@ $('buyList').addEventListener('click',async e=>{const btn=e.target.closest('butt
   if(ok)await act('buySet',{id,status:a,note:$('cNote')?.value||''},j=>BUY_ST[a]+(j.mailed?' และส่งเมลแจ้ง '+nick(b.by)+' แล้ว':''));
 });
 function openBuy(id){
-  editB=id;const b=id?buys.find(x=>x.id===id):{qty:1,team:curTeam||myTeam()};
+  editB=id;const b=id?buys.find(x=>x.id===id):{qty:1,team:realCur()||myTeam()};
   $('bHead').textContent=id?'แก้ไขคำขอซื้อ':'ขอซื้อของ';
   opts($('bTeam'),teamList().map(x=>[x.id,x.name]),b.team||myTeam());
   $('bItem').value=b.item||'';$('bQty').value=b.qty||1;$('bUnit').value=b.unit||'';$('bPrice').value=Number(b.price)?Number(b.price).toLocaleString('en-US'):'';$('bTotal').value=Number(b.price)?(Number(b.price)*(Number(b.qty)||1)).toLocaleString('en-US'):'';
@@ -770,7 +777,7 @@ async function sendInvite(ids){
 }
 $('invAll').onclick=()=>sendInvite(memList().filter(([id,m])=>id!==me&&!m.hasPass&&m.email).map(([id])=>id));
 function openMem(id){
-  editM=id;const m=id?members[id]:{role:'R_MEMBER',team:curTeam||myTeam()};
+  editM=id;const m=id?members[id]:{role:'R_MEMBER',team:realCur()||myTeam()};
   $('mHead').textContent=id?'แก้ไข '+m.nick:'เพิ่มสมาชิก';$('mErr').hidden=true;
   $('mNick').value=m.nick||'';$('mUser').value=m.username||'';$('mPass').value='';
   opts($('mTeam'),teamList().map(t=>[t.id,t.name]),m.team||'');
@@ -805,7 +812,7 @@ function parseMembers(t){
     const year=[/^\d+$/.test(y)?'ปี '+y:y,d].filter(Boolean).join(' ');
     const tn=g(r,col.team).toLowerCase(),team=(teamList().find(t=>tn&&t.name.toLowerCase().includes(tn))||{}).id||'';
     const match=guessMatch(nick);
-    return {nick,year,phone:g(r,col.phone),email:g(r,col.email),match,team:team||members[match]?.team||curTeam||myTeam()};
+    return {nick,year,phone:g(r,col.phone),email:g(r,col.email),match,team:team||members[match]?.team||realCur()||myTeam()};
   }).filter(Boolean);
 }
 function renderImp(){
@@ -969,7 +976,7 @@ $('nTeam').addEventListener('change',()=>{const p=$('nTeam').value==='__pick';$(
 $('nSearch').addEventListener('input',renderPick);
 $('nPeople').addEventListener('change',e=>{const c=e.target.closest('input[data-id]');if(!c)return;c.checked?nPick.add(c.dataset.id):nPick.delete(c.dataset.id);renderPick()});
 $('addNews').onclick=()=>{const all=can('news.all');
-  opts($('nTeam'),[...(all?[['','ทุกคน (ทุกฝ่าย)']]:[]),...teamList().filter(t=>all||t.id===myTeam()).map(t=>[t.id,'ฝ่าย '+t.name]),...(bv>=32?[['__pick','เลือกรายคน…']]:[])],all?'':myTeam());
+  opts($('nTeam'),[...(all?[['','ทุกคน (ทุกฝ่าย)']]:[]),...teamList().filter(t=>all||isMine(t.id)).map(t=>[t.id,'ฝ่าย '+t.name]),...(bv>=32?[['__pick','เลือกรายคน…']]:[])],all?'':myTeam());
   nPick.clear();$('nSearch').value='';$('nPick').hidden=true;nImgs.length=0;renderNImgs();$('nAddImg').hidden=bv<34;
   $('nTitle').value='';$('nBody').value='';$('dNews').showModal()};
 $('fNews').addEventListener('submit',async e=>{e.preventDefault();let team=$('nTeam').value;const title=$('nTitle').value.trim(),body=$('nBody').value.trim();if(!title)return;
