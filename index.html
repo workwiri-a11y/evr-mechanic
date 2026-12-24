@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="EVR">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=48">
+<link rel="stylesheet" href="styles.css?v=49">
 </head>
 <body>
 <div class="login" id="loginView" hidden>
@@ -166,6 +166,10 @@
     <div id="sysSec" hidden>
       <h2>ระบบ</h2>
       <p class="legend" id="sysInfo"></p>
+      <div id="bakBox" hidden>
+        <p class="legend" id="bakInfo"></p>
+        <div class="rbtns"><button type="button" class="btn" id="bakGet">⬇️ โหลดไฟล์สำรอง</button><button type="button" class="btn" id="trashBtn">🗑 ของที่ลบ</button></div>
+      </div>
     </div>
     <div id="teamSec" hidden>
       <h2 style="display:flex;align-items:center">ฝ่าย <button class="add" id="addTeam">+ เพิ่มฝ่าย</button></h2>
@@ -311,6 +315,12 @@
   <div class="dfoot"><button type="button" class="btn" data-close>ปิด</button></div>
 </form></dialog>
 
+<dialog id="dTrash"><form method="dialog">
+  <h3>ของที่ลบ <small>เก็บไว้ 30 วัน</small></h3>
+  <div id="trList" class="inbox"></div>
+  <div class="dfoot"><button type="button" class="btn" data-close>ปิด</button></div>
+</form></dialog>
+
 <dialog id="dMe"><form id="fMe">
   <h3 id="meHead"></h3>
   <div id="meProf" class="meprof" hidden>
@@ -336,6 +346,7 @@
   </fieldset>
   <div class="dfoot">
     <button type="button" class="btn" id="pushTest">🔔 ทดสอบแจ้งเตือน</button>
+    <button type="button" class="btn" id="outOthers" hidden>ออกจากเครื่องอื่น</button>
     <button type="button" class="btn danger" id="logout">ออกจากระบบ</button>
     <button type="button" class="btn" data-close>ปิด</button>
     <button type="submit" class="btn pri">บันทึก</button>
@@ -491,7 +502,7 @@
 <div class="toast" id="toast" role="status"></div>
 <div class="obbar" id="obBar" hidden><span id="obTxt"></span><button type="button" class="mini" id="obGo">ส่งเดี๋ยวนี้</button></div>
 <button class="chatpop" id="chatPop" hidden aria-live="polite"></button>
-<script src="config.js?v=48"></script>
-<script src="app.js?v=48"></script>
+<script src="config.js?v=49"></script>
+<script src="app.js?v=49"></script>
 </body>
 </html>

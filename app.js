@@ -23,7 +23,7 @@ const POLL=6000,SNAP='evr-snap:'+API;
 
 let token='',ver='',me='',perms=[],allPerms=[];
 let stories=[];const stSeen=new Set((()=>{try{return JSON.parse(localStorage.getItem('evr-stseen')||'[]')}catch(_){return[]}})());const SV={q:[],p:0,i:0,t:null};let snData='';
-let tchat=[];const NEED_BV=29;let bv=0;const keepMem=new Set();let memTeam='';let pushKey='',lates=[],msgs=[],news=[],chatPeer=null,cq='',newsSeen=0;
+let bak=null;let tchat=[];const NEED_BV=41;let bv=0;const keepMem=new Set();let memTeam='';let pushKey='',lates=[],msgs=[],news=[],chatPeer=null,cq='',newsSeen=0;
 let members={},tasks={},avail={},reqs=[],buys=[],teams={},roles={},spons=null,sfilter='open',sq='',editS=null;
 let view='news',filter='all',bfilter='open',weekOff=0,planOff=0,editT=null,editM=null,handT=null,curReq=null,editB=null,editTeam=null,editRole=null,curTeam=null;
 const seen=new Set();
@@ -81,7 +81,7 @@ async function call(action,payload={},ms=30000){
   let j;
   try{j=JSON.parse(txt)}catch(_){throw new Error('หลังบ้านยังไม่พร้อม: เช็กว่า Deploy เป็น Web app, Who has access = Anyone และกด New version แล้ว')}
   if(j.error==='auth'){logoutLocal();throw new Error('กรุณาล็อกอินใหม่')}
-  if(j.error){const x=new Error(j.error==='wrong'?'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูก':j.error);if(j.retry)x.net=true;throw x}
+  if(j.error){const x=new Error(j.error==='wrong'?'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูก':j.error);if(j.retry)x.net=true;x.conflict=j.conflict;throw x}
   return j;
 }
 /* เขียน: หน้าจอเปลี่ยนทันที บันทึกเบื้องหลัง ข้อมูลล่าสุดกลับมาในคำตอบเดียว */
@@ -138,7 +138,15 @@ async function flushOutbox(){
   }finally{flushing=false;net()}
 }
 const ACT_L={setAvail:'บันทึกวันเข้า',setStatus:'เปลี่ยนสถานะงาน',saveMember:'บันทึกสมาชิก',chatSend:'ส่งข้อความ',buyRequest:'ขอซื้อ',saveTask:'บันทึกงาน'};
+/* ค่าตอนเปิดฟอร์ม ส่งไปด้วยทุกครั้ง หลังบ้านจะได้ไม่เอาข้อมูลเก่าไปทับของคนอื่น */
+const BASE={};
+const setBase=(dlg,o)=>{BASE[dlg]=JSON.parse(JSON.stringify(o||{}));const w=$(dlg).querySelector('.conf');if(w)w.remove()};
+/* แก้ชนกับคนอื่น: เปิดฟอร์มเดิมกลับมาพร้อมที่พิมพ์ไว้ กดบันทึกอีกครั้ง = ใช้ของเรา */
+function onConflict(dlg,same){if(!act.conf)return;(act.conf||[]).forEach(c=>BASE[dlg][c.k]=c.now);
+  if(document.querySelector('dialog[open]')||!same)return;
+  const f=$(dlg).querySelector('form');let w=f.querySelector('.conf');if(!w){w=document.createElement('p');w.className='ferr conf';w.setAttribute('role','alert');f.querySelector('h3').after(w)}w.textContent=act.err;$(dlg).showModal()}
 async function act(action,payload,ok){
+  act.conf=null;
   const oid=newOid();
   pending++;wseq++;net();
   try{if(optimistic(action,payload||{}))render()}catch(_){}
@@ -148,7 +156,7 @@ async function act(action,payload,ok){
     pending--;wseq++;if(j.s&&!pending&&!outbox.length)apply(j.s);else if(!pending&&!outbox.length)sync(true);return j}
   catch(e){pending--;wseq++;
     if(e.net&&token){obErr=e.message||'';outbox.push({action,payload,oid});saveOutbox();toast('เน็ตไม่เสถียร เก็บไว้ส่งให้อัตโนมัติ ✓');kickOutbox(2000);return {queued:true,assigned:true}}
-    act.err=e.message||'บันทึกไม่สำเร็จ';toast((ACT_L[action]||'บันทึก')+'ไม่สำเร็จ: '+act.err,true);if(token)sync(true);return null}
+    act.err=e.message||'บันทึกไม่สำเร็จ';act.conf=e.conflict||null;toast((ACT_L[action]||'บันทึก')+'ไม่สำเร็จ: '+act.err,true);if(token)sync(true);return null}
   finally{net()}
 }
 function apply(j){
@@ -161,7 +169,7 @@ function apply(j){
    // ได้ฝ่ายที่สองครั้งแรก: เปลี่ยนไปดูทั้งสองฝ่ายให้เลย
    try{if(multi&&!localStorage.getItem('evr-two')){localStorage.setItem('evr-two','1');if(curTeam===myTeam()){curTeam=MINE;localStorage.setItem('evr-team',MINE)}}}catch(_){}}
   tasks={};j.tasks.forEach(t=>tasks[t.id]=t);
-  avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];newMsgs();tchat=j.taskChat||tchat||[];if(typeof renderTChat==='function'&&$('dView').open)renderTChat();news=j.news||[];stories=j.stories||[];lates=j.late||[];if(j.push)pushKey=j.push;bv=j.bv||0;if(j.sheet){$('sheetLink').href=j.sheet;$('sheetLink').hidden=false}
+  avail=j.avail||{};reqs=j.requests||[];msgs=j.messages||[];newMsgs();tchat=j.taskChat||tchat||[];if(typeof renderTChat==='function'&&$('dView').open)renderTChat();news=j.news||[];stories=j.stories||[];lates=j.late||[];if(j.push)pushKey=j.push;bv=j.bv||0;bak=j.backup||null;if(j.sheet){$('sheetLink').href=j.sheet;$('sheetLink').hidden=false}
   if(!newsSeen){try{newsSeen=Number(localStorage.getItem('evr-newsSeen:'+me))||0}catch(_){}if(!newsSeen){newsSeen=Date.now();try{localStorage.setItem('evr-newsSeen:'+me,newsSeen)}catch(_){}}}
   if(!$('appView').hidden)softRender();
   saveSnap();if(!pushCheck.done){pushCheck.done=true;setTimeout(pushCheck,1500)}
@@ -251,7 +259,7 @@ function renderHead(){
   const nn=view==='news'?0:news.filter(x=>x.ts>newsSeen&&x.by!==me).length;['newsN','newsN2'].forEach(k=>{$(k).hidden=!nn;$(k).textContent=nn});
   $('addNews').hidden=!(can('news.team')||can('news.all'));
   const rv=Object.values(tasks).filter(t=>canReview(t)&&inTeam(t.team)).length,fr=document.querySelector('#filters [data-f=review]');if(fr){fr.hidden=!REV();fr.innerHTML='รอตรวจ'+(rv?` <b class="badge">${rv}</b>`:'')}
-  const n=reqs.filter(r=>r.status==='pending'&&r.to===me).length+Object.values(tasks).filter(myReview).length+(can('buy.manage')?buys.filter(b=>b.status==='pending').length:0);['inboxN','inboxN2','moreN'].forEach(k=>{$(k).hidden=!n;$(k).textContent=n});
+  const n=reqs.filter(r=>r.status==='pending'&&r.to===me).length+Object.values(tasks).filter(myReview).length+toApprove().length;['inboxN','inboxN2','moreN'].forEach(k=>{$(k).hidden=!n;$(k).textContent=n});
 }
 function renderStrip(){
   const td=todayS(),open=taskList().filter(([,t])=>t.status!=='done'&&inTeam(t.team));
@@ -409,20 +417,22 @@ $('fReq').addEventListener('submit',async e=>{e.preventDefault();$('dReq').close
   setTimeout(showNextReq,300)});
 $('rNo').onclick=async()=>{$('dReq').close();await act('answer',{rid:curReq.id,yes:false},'ปฏิเสธแล้ว');setTimeout(showNextReq,300)};
 $('rLater').onclick=()=>{$('dReq').close();setTimeout(showNextReq,300)};
+/* คำขอซื้อที่รอเราอนุมัติ (ของตัวเองอนุมัติเองไม่ได้) */
+function toApprove(){return can('buy.manage')?buys.filter(b=>b.status==='pending'&&!(bv>=41&&b.by===me)):[]}
 function renderInbox(){
   const L=reqs.filter(r=>r.to===me||r.from===me).slice(0,40);
-  const pb=can('buy.manage')?buys.filter(b=>b.status==='pending'):[];
-  H('inbox').v=(pb.length?`<div class="ib pending"><div><b>คำขอซื้อรออนุมัติ ${pb.length} รายการ</b></div><div style="font-size:13px">${pb.slice(0,5).map(b=>esc(b.item)).join(', ')}</div><div><button class="mini pri" data-a="buys">ไปที่หน้าขอซื้อ</button></div></div>`:'')+L.length?L.map(r=>`<div class="ib ${r.status==='pending'?'pending':''}" data-id="${esc(r.id)}">
+  const pb=toApprove();
+  H('inbox').v=(pb.length?`<div class="ib pending"><div><b>คำขอซื้อรออนุมัติ ${pb.length} รายการ</b></div><div style="font-size:13px">${pb.slice(0,5).map(b=>esc(b.item)).join(', ')}</div><div><button class="mini pri" data-a="buys">ไปที่หน้าขอซื้อ</button></div></div>`:'')+(L.length?L.map(r=>`<div class="ib ${r.status==='pending'?'pending':''}" data-id="${esc(r.id)}">
      <div><b>${esc(nick(r.from)||'admin')}</b> → <b>${esc(nick(r.to))}</b> · ${r.kind==='assign'?'สั่งงาน':'ส่งต่องาน'} ${esc(r.task)} <span style="color:var(--mute)">${r.date?esc(thDate(r.date)):''}</span></div>
      <div style="font-size:13px">${esc(tasks[r.task]?.title||'')}</div>
-     <div>${r.status==='pending'?(r.to===me?'<button class="mini pri" data-a="open">ดูและตอบรับ</button>':'<span class="wait">รอตอบรับ</span>'):r.status==='accepted'?'<span class="chip">รับแล้ว</span>':'<span class="chip n">ปฏิเสธ</span>'}</div></div>`).join(''):'<div class="empty">ยังไม่มีแจ้งเตือน</div>';
+     <div>${r.status==='pending'?(r.to===me?'<button class="mini pri" data-a="open">ดูและตอบรับ</button>':'<span class="wait">รอตอบรับ</span>'):r.status==='accepted'?'<span class="chip">รับแล้ว</span>':r.status==='cancelled'?'<span class="wait">ยกเลิกแล้ว</span>':'<span class="chip n">ปฏิเสธ</span>'}</div></div>`).join(''):pb.length?'':'<div class="empty">ยังไม่มีแจ้งเตือน</div>');
 }
 $('inboxBtn').onclick=()=>{renderInbox();$('dInbox').showModal()};
 $('inbox').addEventListener('click',e=>{if(e.target.closest('[data-a=buys]')){$('dInbox').close();bfilter='open';setView('buy');return}const b=e.target.closest('[data-a=open]');if(!b)return;const r=reqs.find(x=>x.id===b.closest('.ib').dataset.id);$('dInbox').close();if(r)openReq(r)});
 
 /* ---------- task edit ---------- */
 function openTask(id,assign){
-  editT=id;const t=id?tasks[id]:{prio:3,status:'todo'};
+  editT=id;const t=id?tasks[id]:{prio:3,status:'todo'};setBase('dTask',id?t:null);
   $('tHead').textContent=assign?'สั่งงาน '+id:id?'แก้ไข '+id:'งานใหม่';
   $('tTitle').value=t.title||'';$('tP'+(t.prio||3)).checked=true;
   const tm=t.team||(realCur()&&canEditT(realCur())?realCur():(curList()||[]).find(canEditT)||myTeam());
@@ -451,8 +461,9 @@ $('fTask').addEventListener('submit',async e=>{e.preventDefault();
     if(!await confirmBox('สั่งทั้งฝ่าย',`สั่งงาน <b>${esc(task.title)}</b><br>ให้ทุกคนในฝ่าย <b>${esc(teamName(task.team))}</b> (${n} คน)<br><small style="color:var(--mute)">แต่ละคนจะได้งานของตัวเองคนละชิ้น และต้องกดรับก่อน</small>`,'สั่งทั้งฝ่าย'))return;
     $('dTask').close();await act('saveTask',{task,assign:'@team'},j=>'สั่งงานให้ '+(j.count||n)+' คนแล้ว');return}
   if(asg&&want&&want!==me&&!await confirmBox('ยืนยันสั่งงาน',`สั่งงาน ${old?'<b>'+esc(old.id)+'</b> ':''}${esc(task.title)}<br>ให้ <b>${esc(nick(want))}</b>?<br><small style="color:var(--mute)">${esc(nick(want))} ต้องกดรับก่อน งานจึงจะเป็นของเขา</small>`,'สั่งงาน'))return;
-  $('dTask').close();
-  const j=await act('saveTask',asg?{task,assign:want}:{task},asg?(j=>j.assigned&&want&&want!==me?mailMsg(j,want):old?'บันทึกแล้ว':'เพิ่มงานแล้ว'):(old?'บันทึกแล้ว':'เพิ่มงานแล้ว'));
+  $('dTask').close();const base=old?BASE.dTask:undefined;
+  const j=await act('saveTask',asg?{task,base,assign:want}:{task,base},asg?(j=>j.assigned&&want&&want!==me?mailMsg(j,want):old?'บันทึกแล้ว':'เพิ่มงานแล้ว'):(old?'บันทึกแล้ว':'เพิ่มงานแล้ว'));
+  if(!j)onConflict('dTask',editT===task.id);
   if(j&&asg&&!j.assigned)await act('assign',{id:j.id,to:want},j2=>want&&want!==me?mailMsg(j2,want):'บันทึกแล้ว');
 });
 $('tDel').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อลบจริง';return}
@@ -562,7 +573,7 @@ const BUY_OPEN=['pending','approved','ordered'];
 function buyRow(b){
   const tot=(Number(b.price)||0)*(Number(b.qty)||1),mine=b.by===me,mgr=can('buy.manage');
   let acts='';
-  if(mgr&&b.status==='pending')acts+='<button class="mini ok" data-a="approved">อนุมัติ</button><button class="mini" data-a="rejected">ไม่อนุมัติ</button>';
+  if(mgr&&b.status==='pending'&&!(mine&&bv>=41))acts+='<button class="mini ok" data-a="approved">อนุมัติ</button><button class="mini" data-a="rejected">ไม่อนุมัติ</button>';
   if(mgr&&b.status==='approved')acts+='<button class="mini yel" data-a="ordered">สั่งซื้อแล้ว</button>';
   if(mgr&&b.status==='ordered')acts+='<button class="mini ok" data-a="received">ได้ของแล้ว</button>';
   if((mine&&b.status==='pending')||(mgr&&BUY_OPEN.includes(b.status)))acts+='<button class="mini" data-a="edit">แก้ไข</button>';
@@ -597,14 +608,14 @@ $('bfilters').addEventListener('click',e=>{const b=e.target.closest('.f');if(!b)
 $('buyList').addEventListener('click',async e=>{const btn=e.target.closest('button[data-a]');if(!btn)return;
   const id=btn.closest('.row').dataset.id,b=buys.find(x=>x.id===id),a=btn.dataset.a;if(!b)return;
   if(a==='edit')return openBuy(id);
-  if(a==='delete'){if(await confirmBox('ลบคำขอซื้อ',`ลบ <b>${esc(b.item)}</b> ออกจากระบบถาวร?<br><small style="color:var(--mute)">ลบแล้วกู้คืนไม่ได้ ยอดเงินในสรุปจะหายไปด้วย</small>`,'ลบ'))await act('buyDelete',{id},'ลบแล้ว');return}
+  if(a==='delete'){if(await confirmBox('ลบคำขอซื้อ',`ลบ <b>${esc(b.item)}</b>?<br><small style="color:var(--mute)">${bv>=41?'กู้คืนได้ภายใน 30 วันที่หน้าตั้งค่า':'ลบแล้วกู้คืนไม่ได้'} ยอดเงินในสรุปจะหายไปด้วย</small>`,'ลบ'))await act('buyDelete',{id},'ลบแล้ว');return}
   const verb={approved:'อนุมัติ',rejected:'ไม่อนุมัติ',ordered:'บันทึกว่าสั่งซื้อแล้ว',received:'บันทึกว่าได้ของแล้ว',cancelled:'ยกเลิกคำขอ'}[a];
   const ok=await confirmBox(verb,`<b>${esc(b.item)}</b> × ${esc(b.qty)} ${esc(b.unit||'')}<br><small style="color:var(--mute)">ขอโดย ${esc(nick(b.by))} · ${esc(teamName(b.team))}</small>
     <label style="margin-top:10px">หมายเหตุ <small>ไม่ใส่ก็ได้</small><input id="cNote" value="${a==='rejected'?'':esc(b.note||'')}"></label>`,verb);
   if(ok)await act('buySet',{id,status:a,note:$('cNote')?.value||''},j=>BUY_ST[a]+(j.mailed?' และส่งเมลแจ้ง '+nick(b.by)+' แล้ว':''));
 });
 function openBuy(id){
-  editB=id;const b=id?buys.find(x=>x.id===id):{qty:1,team:realCur()||myTeam()};
+  editB=id;const b=id?buys.find(x=>x.id===id):{qty:1,team:realCur()||myTeam()};setBase('dBuy',id?b:null);
   $('bHead').textContent=id?'แก้ไขคำขอซื้อ':'ขอซื้อของ';
   opts($('bTeam'),teamList().map(x=>[x.id,x.name]),b.team||myTeam());
   $('bItem').value=b.item||'';$('bQty').value=b.qty||1;$('bUnit').value=b.unit||'';$('bPrice').value=Number(b.price)?Number(b.price).toLocaleString('en-US'):'';$('bTotal').value=Number(b.price)?(Number(b.price)*(Number(b.qty)||1)).toLocaleString('en-US'):'';
@@ -624,7 +635,10 @@ $('fBuy').addEventListener('submit',async e=>{e.preventDefault();
   if(bv>=37)buy.tax=(document.querySelector('input[name=bTax]:checked')||{}).value||'';
   if(!buy.item)return;$('dBuy').close();
   if(!editB&&!await confirmBox('ยืนยันส่งคำขอซื้อ',`<b>${esc(buy.item)}</b> × ${esc(buy.qty)} ${esc(buy.unit)}${Number(buy.price)?'<br>ประมาณ '+baht(buy.price*buy.qty):''}${buy.tax?'<br>ใบกำกับภาษี: '+(buy.tax==='y'?'ออกได้':'ออกไม่ได้'):''}<br><small style="color:var(--mute)">ระบบจะแจ้งฝ่ายจัดซื้อทางอีเมล</small>`,'ส่งคำขอ'))return;
-  await act('buyRequest',{buy},j=>editB?'บันทึกแล้ว':j.mailed?'ส่งคำขอแล้ว แจ้งฝ่ายจัดซื้อ '+j.mailed+' คนทางอีเมล':j.buyers?'ส่งคำขอแล้ว (ส่งเมลไม่สำเร็จ)':'ส่งคำขอแล้ว (ยังไม่มีใครมีสิทธิ์อนุมัติที่ใส่อีเมลไว้)');
+  const old=editB&&BASE.dBuy,n=v=>Number(v)||0;
+  if(old&&bv>=41&&old.status!=='pending'&&(n(old.price)!==n(buy.price)||n(old.qty)!==n(buy.qty)||old.item!==buy.item||(old.unit||'')!==buy.unit||old.team!==buy.team)&&!await confirmBox('ต้องอนุมัติใหม่','แก้ของ จำนวน ราคา หรือฝ่ายแล้ว คำขอนี้จะกลับไป<b>รออนุมัติ</b>อีกครั้ง','แก้ไข')){$('dBuy').showModal();return}
+  const j=await act('buyRequest',{buy,base:old||undefined},j=>j.reapprove?'บันทึกแล้ว รออนุมัติยอดใหม่':editB?'บันทึกแล้ว':j.mailed?'ส่งคำขอแล้ว แจ้งฝ่ายจัดซื้อ '+j.mailed+' คนทางอีเมล':j.buyers?'ส่งคำขอแล้ว (ส่งเมลไม่สำเร็จ)':'ส่งคำขอแล้ว (ยังไม่มีใครมีสิทธิ์อนุมัติที่ใส่อีเมลไว้)');
+  if(!j&&old)onConflict('dBuy',editB===buy.id);
 });
 
 /* ---------- sponsors ---------- */
@@ -687,7 +701,7 @@ $('sponList').addEventListener('change',async e=>{const s=e.target.closest('sele
 $('sponList').addEventListener('click',e=>{if(e.target.id==='sMore'){sLimit+=200;renderSpon();return}const b=e.target.closest('button[data-a=edit]');if(b)openSpon(b.closest('.row').dataset.id)});
 const SF=['name','company','kind','ask','phone','email','line','address','contact','call','deal','gives','value','got','tier','benefits','docs','caller','lastContact','nextFollow','note'];
 function openSpon(id){
-  editS=id;const x=id?spons.find(y=>y.id===id):{call:'ยังไม่โทร',deal:'',kind:scat||SP_CAT[0],caller:nick(me)};const ed=can('spon.edit');
+  editS=id;const x=id?spons.find(y=>y.id===id):{call:'ยังไม่โทร',deal:'',kind:scat||SP_CAT[0],caller:nick(me)};const ed=can('spon.edit');setBase('dSpon',id?x:null);
   $('sHead').textContent=id?(ed?'แก้ไข ':'')+x.name:'เพิ่มสปอนเซอร์';
   opts($('s_call'),SP_CALL.map(k=>[k,k]),x.call||SP_CALL[0]);opts($('s_deal'),SP_DEAL,x.deal||'');
   $('kindList').innerHTML=[...new Set([...SP_CAT,...spons.map(y=>y.kind).filter(Boolean)])].map(k=>`<option value="${esc(k)}">`).join('');
@@ -702,7 +716,7 @@ function openSpon(id){
 }
 $('addSpon').onclick=()=>openSpon(null);
 $('fSpon').addEventListener('submit',async e=>{e.preventDefault();const sp={id:editS||''};SF.forEach(k=>sp[k]=$('s_'+k).value);
-  if(!sp.name.trim())return;$('dSpon').close();await act('saveSponsor',{sponsor:sp},editS?'บันทึกแล้ว':'เพิ่ม '+sp.name+' แล้ว')});
+  if(!sp.name.trim())return;$('dSpon').close();if(!await act('saveSponsor',{sponsor:sp,base:editS?BASE.dSpon:undefined},editS?'บันทึกแล้ว':'เพิ่ม '+sp.name+' แล้ว')&&sp.id)onConflict('dSpon',editS===sp.id)});
 $('sDel').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อลบจริง';return}$('dSpon').close();await act('deleteSponsor',{id:editS},'ลบแล้ว')};
 const SCOLS=[['name','ชื่อ'],['company','รายชื่อบริษัท'],['kind','หมวด'],['ask','สินค้า/ของที่ขอ'],['phone','เบอร์โทร'],['email','อีเมล'],['line','Line'],['address','ที่อยู่'],['contact','การติดต่อ'],['call','สถานะคำขอ'],['deal','สปอนหรือไม่'],['gives','ให้อะไร'],['value','มูลค่า'],['got','ได้รับหรือยัง'],['tier','ระดับ'],['benefits','มอบของ'],['docs','เอกสาร'],['caller','คนติดต่อ'],['lastContact','คุยล่าสุด'],['nextFollow','นัดติดตาม'],['note','หมายเหตุ']];
 $('expSpon').onclick=()=>{const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -725,18 +739,19 @@ function parseCSV(t){const out=[];let row=[],c='',q=false;t=t.replace(/^\ufeff/,
 
 /* ---------- my profile ---------- */
 let mePhoto=null;
-$('meTag').onclick=()=>{const m=members[me]||{};mePhoto=null;$('repBox').hidden=!(bv>=38&&can('report.view'));$('meProf').hidden=bv<36;$('meFull').value=m.fullname||'';$('mePos').value=m.position||'';$('meYear').value=m.year||'';$('meSkill').value=m.skill||'';$('meBio').value=m.bio||'';
+$('meTag').onclick=()=>{const m=members[me]||{};mePhoto=null;setBase('dMe',m);$('outOthers').hidden=bv<41;$('repBox').hidden=!(bv>=38&&can('report.view'));$('meProf').hidden=bv<36;$('meFull').value=m.fullname||'';$('mePos').value=m.position||'';$('meYear').value=m.year||'';$('meSkill').value=m.skill||'';$('meBio').value=m.bio||'';
   H('mePic').v=avHTML(me,'huge');kickPhotos();$('meHead').textContent=(m.nick||'')+(mTeams(m).length?' · '+mTeams(m).map(teamName).join(' + '):'');$('meEmail').value=m.email||'';$('mePhone').value=m.phone||'';$('meLine').value=m.line||'';$('meOld').value='';$('meNew').value='';pushStatus();$('dMe').showModal()};
 $('fMe').addEventListener('submit',async e=>{e.preventDefault();const m=members[me]||{};
-  const p={member:{...m,id:me,email:$('meEmail').value.trim(),phone:$('mePhone').value.trim(),line:$('meLine').value.trim()}};
+  const p={base:BASE.dMe,member:{...BASE.dMe,id:me,email:$('meEmail').value.trim(),phone:$('mePhone').value.trim(),line:$('meLine').value.trim()}};
   if(bv>=36){Object.assign(p.member,{fullname:$('meFull').value.trim(),position:$('mePos').value.trim(),year:$('meYear').value.trim(),skill:$('meSkill').value.trim(),bio:$('meBio').value.trim()});if(mePhoto)p.photo=mePhoto}
   if($('meNew').value){p.password=$('meNew').value;p.oldPassword=$('meOld').value}
   const ph=p.photo;$('dMe').close();const j=await act('saveMember',p,()=>'บันทึกแล้ว');
-  if(!j){$('dMe').showModal();toast(act.err,true);return}
+  if(!j){(act.conf||[]).forEach(c=>BASE.dMe[c.k]=c.now);$('dMe').showModal();toast(act.err,true);return}
   if(ph){const nid=members[me]?.photo;if(nid){phCache.set(nid,ph);try{(await caches.open('evr-img')).put('ph-'+nid,new Response(ph)).catch(()=>{})}catch(_){}}render()}});
 $('mePicBtn').onclick=()=>$('mePicF').click();$('mePic').onclick=()=>$('mePicF').click();
 $('mePicF').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
   try{mePhoto=await shrinkTo(f,480,0.82)}catch(_){toast('เปิดรูปนี้ไม่ได้',true);return}$('mePic').innerHTML=`<img class="ph huge" src="${mePhoto}" alt="">`});
+$('outOthers').onclick=async()=>{$('dMe').close();if(await confirmBox('ออกจากระบบเครื่องอื่น','เครื่องอื่นทั้งหมดที่ล็อกอินบัญชีนี้จะหลุดทันที เครื่องนี้ใช้ต่อได้','ออกจากระบบ'))await act('logoutOthers',{},j=>j.n?'ออกจากระบบแล้ว '+j.n+' เครื่อง':'ไม่มีเครื่องอื่นล็อกอินอยู่')};
 $('logout').onclick=async()=>{$('dMe').close();try{await call('logout')}catch(_){}logoutLocal()};
 
 /* ---------- admin: members, roles, teams ---------- */
@@ -752,12 +767,29 @@ function renderAdmin(){
   const sys=can('sys');$('roleSec').hidden=!sys;$('teamSec').hidden=!sys;$('sysSec').hidden=!sys;
   $('sysInfo').textContent=bv>=NEED_BV?'หลังบ้านเป็นเวอร์ชันล่าสุดแล้ว ✓':'หลังบ้านยังเป็นเวอร์ชันเก่า: วางโค้ดใหม่ใน Apps Script > Save > Deploy > Manage deployments > ✏️ > New version';
   if(!sys)return;
+  $('bakBox').hidden=bv<41;
+  if(bv>=41&&bak){const ok=bak.ts&&Date.now()-bak.ts<36*36e5&&!bak.err;$('bakInfo').className=ok?'legend':'ferr';
+    $('bakInfo').textContent=(bak&&bak.ts?'สำรองล่าสุด '+new Date(bak.ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' น.':'ยังไม่เคยสำรอง')+(ok?' ✓':bak&&bak.err?' · ครั้งล่าสุดไม่สำเร็จ: '+bak.err:bak&&bak.ts?' · นานเกินไป เปิด Apps Script แล้ว Run setup':' · เปิด Apps Script แล้ว Run setup')}
   const R=roleList();
   H('roleTable').v='<thead><tr><th></th>'+R.map(r=>`<th><button class="rname" data-r="${esc(r.id)}">${esc(r.name)} ✎</button><small>${memList().filter(([,m])=>m.role===r.id).length} คน</small></th>`).join('')+'</tr></thead><tbody>'+
     allPerms.filter(p=>p!=='sys').map(p=>'<tr><th class="pl">'+esc(PERM_L[p]||p)+'</th>'+R.map(r=>{const full=r.perms.includes('sys');
       return `<td><input type="checkbox" data-r="${esc(r.id)}" data-p="${esc(p)}" ${full||r.perms.includes(p)?'checked':''} ${full?'disabled':''} aria-label="${esc(r.name)}: ${esc(PERM_L[p]||p)}"></td>`}).join('')+'</tr>').join('')+'</tbody>';
   H('teamAdmin').v=teamList().map(t=>`<div class="mrow" data-id="${esc(t.id)}"><span>${tTag(t.id)}</span><span class="sub">${memList().filter(([,m])=>mTeams(m).includes(t.id)).length} คน · ${Object.values(tasks).filter(x=>x.team===t.id&&x.status!=='done').length} งานค้าง</span><span></span><span class="acts"><button class="mini" data-a="edit">แก้ไข</button></span></div>`).join('');
 }
+/* ถังขยะ: ของที่ลบใน 30 วัน กดกู้คืนได้ */
+const TR_L={Tasks:'งาน',Purchases:'คำขอซื้อ',Members:'สมาชิก',Sponsors:'สปอนเซอร์',News:'ประกาศ'};
+async function openTrash(){H('trList').v='<div class="empty">กำลังโหลด…</div>';if(!$('dTrash').open)$('dTrash').showModal();
+  try{const j=await call('trashList');H('trList').v=j.items.map(x=>`<div class="ib" data-id="${esc(x.id)}"><div><b>${esc(x.title)}</b></div><div style="font-size:13px;color:var(--mute)">${TR_L[x.sheet]||''} · ลบโดย ${esc(nick(x.by)||'-')} · ${new Date(x.ts).toLocaleDateString('th-TH',{day:'numeric',month:'short'})}</div><div><button type="button" class="mini pri" data-a="restore">กู้คืน</button></div></div>`).join('')||'<div class="empty">ถังขยะว่าง</div>'}
+  catch(e){H('trList').v='<div class="empty">'+esc(e.message)+'</div>'}}
+$('trashBtn').onclick=openTrash;
+$('trList').addEventListener('click',async e=>{const b=e.target.closest('[data-a=restore]');if(!b)return;b.disabled=true;
+  if(await act('trashRestore',{id:b.closest('.ib').dataset.id},'กู้คืนแล้ว ✓'))openTrash();else b.disabled=false});
+$('bakGet').onclick=async e=>{const b=e.currentTarget,old=b.textContent;
+  if(!await confirmBox('ดาวน์โหลดไฟล์สำรอง','ไฟล์นี้มีเบอร์ อีเมล แชท และข้อมูลสปอนเซอร์ของทุกคน<br>เก็บไว้ในที่ที่คุณเปิดได้คนเดียว','ดาวน์โหลด'))return;
+  b.disabled=true;b.textContent='กำลังเตรียมไฟล์…';
+  try{const j=await call('backupFile',{},120000),bin=atob(j.data.split(',')[1]),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    const url=URL.createObjectURL(new Blob([u8],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),a=document.createElement('a');a.href=url;a.download=j.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('โหลดไฟล์สำรองแล้ว')}
+  catch(x){toast(x.message,1)}finally{b.disabled=false;b.textContent=old}};
 /* ติ๊กสิทธิ์: เห็นผลทันที แล้วรวมหลายติ๊กส่งครั้งเดียว ส่งทีละรอบต่อบทบาท (ไม่ให้คำขอแซงกันจนสิทธิ์เพี้ยน) */
 const roleQ={};
 $('roleTable').addEventListener('change',e=>{const c=e.target.closest('input[data-p]');if(!c)return;
@@ -789,7 +821,7 @@ async function sendInvite(ids){
 }
 $('invAll').onclick=()=>sendInvite(memList().filter(([id,m])=>id!==me&&!m.hasPass&&m.email).map(([id])=>id));
 function openMem(id){
-  editM=id;const m=id?members[id]:{role:'R_MEMBER',team:realCur()||myTeam()};
+  editM=id;const m=id?members[id]:{role:'R_MEMBER',team:realCur()||myTeam()};setBase('dMem',id?m:null);
   $('mHead').textContent=id?'แก้ไข '+m.nick:'เพิ่มสมาชิก';$('mErr').hidden=true;
   $('mNick').value=m.nick||'';$('mUser').value=m.username||'';$('mPass').value='';
   opts($('mTeam'),teamList().map(t=>[t.id,t.name]),m.team||'');
@@ -850,11 +882,12 @@ $('fImp').addEventListener('submit',async e=>{e.preventDefault();if(!impRows.len
 $('fMem').addEventListener('submit',async e=>{e.preventDefault();
   const p={member:{id:editM||'',nick:$('mNick').value.trim(),username:$('mUser').value.trim(),team:$('mTeam').value,...(bv>=39&&can('sys')?{team2:$('mTeam2').value===$('mTeam').value?'':$('mTeam2').value}:{}),role:$('mRole').disabled?'':$('mRole').value,email:$('mEmail').value.trim(),year:$('mYear').value.trim(),skill:$('mSkill').value.trim(),phone:$('mPhone').value.trim(),line:$('mLine').value.trim()}};
   if($('mPass').value)p.password=$('mPass').value;
+  if(editM)p.base=BASE.dMem;
   // เช็กชื่อซ้ำก่อนส่ง บอกในหน้าต่างเลยว่าซ้ำกับใคร (ไม่ต้องรอหลังบ้าน)
   const un=p.member.username.toLowerCase(),dup=memList().find(([i,m])=>i!==editM&&(m.nick===p.member.nick||(un&&(m.username||'').toLowerCase()===un)));
   if(dup){const[,d]=dup;memErr(d.nick===p.member.nick?'ชื่อเล่น "'+d.nick+'" มีอยู่แล้ว ('+teamName(d.team)+') ถ้าเป็นคนละคน ใส่ให้ต่างกัน เช่น '+d.nick+'2':'ชื่อผู้ใช้ "'+p.member.username+'" มีคนใช้แล้ว ('+d.nick+')');return}
   if(editM)keepMem.add(editM);const moved=memTeam&&p.member.team!==memTeam;
-  $('dMem').close();if(!await act('saveMember',p,()=>(moved?'ย้าย '+p.member.nick+' ไปฝ่าย '+teamName(p.member.team)+' แล้ว (ดูได้ที่ฝ่ายนั้น)':'บันทึกแล้ว')+(p.password?' ส่งชื่อผู้ใช้กับรหัสให้ '+p.member.nick+' ได้เลย':''))){$('dMem').showModal();memErr('บันทึกไม่สำเร็จ: '+act.err)}});
+  $('dMem').close();if(!await act('saveMember',p,()=>(moved?'ย้าย '+p.member.nick+' ไปฝ่าย '+teamName(p.member.team)+' แล้ว (ดูได้ที่ฝ่ายนั้น)':'บันทึกแล้ว')+(p.password?' ส่งชื่อผู้ใช้กับรหัสให้ '+p.member.nick+' ได้เลย':''))){(act.conf||[]).forEach(c=>BASE.dMem[c.k]=c.now);$('dMem').showModal();memErr('บันทึกไม่สำเร็จ: '+act.err)}});
 function memErr(t){const e=$('mErr');e.textContent=t;e.hidden=false;e.scrollIntoView({block:'nearest'})}
 $('mDel').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อลบจริง';return}
   $('dMem').close();await act('deleteMember',{id:editM},'ลบแล้ว')};
