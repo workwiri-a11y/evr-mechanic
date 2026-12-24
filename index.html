@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="EVR">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=47">
+<link rel="stylesheet" href="styles.css?v=48">
 </head>
 <body>
 <div class="login" id="loginView" hidden>
@@ -144,6 +144,7 @@
   </section>
 
   <section id="v-news" hidden>
+    <div class="stories" id="stories" hidden></div>
     <div class="tools"><button class="add" id="addNews" hidden>+ ประกาศ</button></div>
     <div id="newsList"></div>
   </section>
@@ -483,11 +484,14 @@
   </div>
 </form></dialog>
 
+<dialog id="dStory" class="story"><div class="sbars" id="sBars"></div><div class="shead"><span id="sWho"></span><button type="button" class="sx" id="sDel" hidden aria-label="ลบสตอรี่">🗑</button><button type="button" class="sx" id="sClose" aria-label="ปิด">✕</button></div><img id="sImg" class="cimg" data-k="story" alt="สตอรี่"><div class="stext" id="sText"></div><button type="button" class="snav l" id="sPrev" aria-label="ก่อนหน้า"></button><button type="button" class="snav r" id="sNext" aria-label="ถัดไป"></button></dialog>
+<dialog id="dStoryNew"><form id="fStory"><h3>ลงสตอรี่</h3><img id="snPrev" class="snprev" alt="รูปที่จะลง"><label>ข้อความ <small>ไม่ใส่ก็ได้</small><input id="snText" maxlength="200"></label><p class="legend">ทุกคนในชมรมเห็นได้ และจะหายไปเองใน 24 ชั่วโมง</p><div class="dfoot"><button type="button" class="btn" data-close>ยกเลิก</button><button type="submit" class="btn pri">ลงสตอรี่</button></div></form></dialog>
+<input type="file" id="snFile" accept="image/*" hidden>
 <dialog id="dImg" class="imgview"><img id="imgBig" alt="รูปภาพ"></dialog>
 <div class="toast" id="toast" role="status"></div>
 <div class="obbar" id="obBar" hidden><span id="obTxt"></span><button type="button" class="mini" id="obGo">ส่งเดี๋ยวนี้</button></div>
 <button class="chatpop" id="chatPop" hidden aria-live="polite"></button>
-<script src="config.js?v=47"></script>
-<script src="app.js?v=47"></script>
+<script src="config.js?v=48"></script>
+<script src="app.js?v=48"></script>
 </body>
 </html>
